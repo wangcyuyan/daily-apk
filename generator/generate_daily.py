@@ -55,6 +55,9 @@ _load_env_file(os.path.join(HERE, ".env"))
 # 关键：网页(index.html) fetch 的是同目录的 data.json，即 docs/data.json。
 # 生成内容必须落在这里，APK 每天拉取的才是当天最新；否则会一直显示旧数据。
 OUTPUT = os.path.join(HERE, "..", "docs", "data.json")
+# 近 N 天选题历史（用于去重的本地账本，不进版本库之外的任何地方）
+HISTORY = os.path.join(HERE, "history.json")
+AVOID_DAYS = 45
 TIMEOUT = 8
 
 # "live" = B 模式（实时生成 + 真实文库轮换）；"curated" = A 模式（仅精选库）
@@ -298,8 +301,57 @@ def date_seed(date_str):
     return int(hashlib.sha256(date_str.encode("utf-8")).hexdigest(), 16)
 
 
-def pick(pool, date_str):
-    return pool[date_seed(date_str) % len(pool)]
+def load_history():
+    """读取历史选题账本：[{date, psychology, mao}, ...]；文件不存在返回空列表。"""
+    try:
+        with open(HISTORY, "r", encoding="utf-8") as f:
+            items = json.load(f)
+        return items if isinstance(items, list) else []
+    except (FileNotFoundError, ValueError):
+        return []
+
+
+def recent_titles(history, date_str, days=AVOID_DAYS):
+    """取最近 days 天内已用过的标题（含当天之前的所有记录），用于避重。"""
+    cutoff = (datetime.date.fromisoformat(date_str)
+              - datetime.timedelta(days=days)).isoformat()
+    psy, mao = set(), set()
+    for it in history:
+        if it.get("date", "") >= cutoff:
+            if it.get("psychology"):
+                psy.add(it["psychology"])
+            if it.get("mao"):
+                mao.add(it["mao"])
+    return psy, mao
+
+
+def save_history(history, date_str, psy_title, mao_title):
+    """按天 upsert 一条记录，只保留最近 120 天。"""
+    history = [it for it in history if it.get("date") != date_str]
+    history.append({"date": date_str, "psychology": psy_title, "mao": mao_title})
+    history.sort(key=lambda x: x.get("date", ""))
+    history = history[-120:]
+    try:
+        with open(HISTORY, "w", encoding="utf-8") as f:
+            json.dump(history, f, ensure_ascii=False, indent=2)
+    except OSError as e:
+        print(f"[历史] 写入失败（不影响今日内容）：{e}")
+
+
+def pick(pool, date_str, avoid=None):
+    """按日期哈希取值；若撞上近期已用条目，则线性探测下一个未用条目。
+
+    为什么不用纯哈希：池子只有几十条，sha256 % len 会在几周内反复撞车
+    （实测 09-13 与 09-15 毛选重复）。线性探测保证同一窗口内不重复。
+    """
+    avoid = avoid or set()
+    n = len(pool)
+    start = date_seed(date_str) % n
+    for i in range(n):
+        item = pool[(start + i) % n]
+        if item.get("title") not in avoid:
+            return item
+    return pool[start]  # 池子被避重列表占满时退回原值
 
 
 def strip_md(text):
@@ -457,8 +509,9 @@ def _parse_field(raw, marker, next_markers):
     return raw[start:end].strip()
 
 
-def gen_psychology(date_str):
+def gen_psychology(date_str, avoid=None):
     """每天一条新鲜的心理/哲学概念 + 大白话 + 对当代年轻人的启示；失败回退精选库。"""
+    avoid = avoid or set()
     sys_p = "每天给用户一条心理学或哲学概念。纯文本，绝对不要使用任何 markdown 符号" \
             "（不要出现 ** # * ` 等）。格式必须严格为以下字段，每个字段单独一行，" \
             "字段名后必须跟中文冒号'：'：\n" \
@@ -468,9 +521,20 @@ def gen_psychology(date_str):
             "启示：（这条概念对20岁上下的年轻人有什么具体、可落地的行动启示，100字内，不要空话套话）\n" \
             "出处（可选）：（概念来源，可有可无）\n" \
             "不要重复常见套话，力求新鲜易懂。"
-    raw = call_llm(sys_p, "今天是" + date_str + "，请给一条今天的概念。")
+    ban_hint = ("。注意：近期已经讲过这些概念，绝对不要重复，也不要换汤不换药地讲同一个概念："
+                + "、".join(sorted(avoid))[:400]) if avoid else ""
+    raw = None
+    for attempt in range(2):  # 撞车就带着更强的措辞再要一次
+        raw = call_llm(sys_p, "今天是" + date_str + "，请给一条今天的概念。" + ban_hint)
+        if not raw:
+            break
+        t = _parse_field(strip_md(raw), "概念名", ["一句话解释", "大白话", "启示", "出处"])
+        if not t or t not in avoid:
+            break
+        ban_hint = (f"。你刚刚给的「{t}」近期已经讲过了，必须换一个完全不同的概念，"
+                    "不要只是换个说法。" + ban_hint)
     if not raw:
-        return pick(PSYCHOLOGY_POOL, date_str), "offline"
+        return pick(PSYCHOLOGY_POOL, date_str, avoid), "offline"
     raw = strip_md(raw)
 
     title = _parse_field(raw, "概念名", ["一句话解释", "大白话", "启示", "出处"])
@@ -496,17 +560,22 @@ def generate():
     date_str = today.isoformat()
     print(f"[模式] MODE={MODE}  日期={date_str}")
 
+    # —— 历史账本：算出近 45 天用过的标题，两条栏目都拿来避重 ——
+    history = load_history()
+    avoid_psy, avoid_mao = recent_titles(history, date_str)
+    print(f"[避重] 近{AVOID_DAYS}天已用 心理{len(avoid_psy)}条 / 毛选{len(avoid_mao)}条")
+
     # —— 心理哲学 ——
     if MODE == "curated":
-        psychology, psy_src = pick(PSYCHOLOGY_POOL, date_str), "offline"
+        psychology, psy_src = pick(PSYCHOLOGY_POOL, date_str, avoid_psy), "offline"
         print(f"[心理哲学] 精选库 -> {psychology['title']}")
     else:
-        psychology, psy_src = gen_psychology(date_str)
+        psychology, psy_src = gen_psychology(date_str, avoid_psy)
         print(f"[心理哲学] {'LLM实时' if psy_src=='online' else '回退精选库'} -> {psychology['title']}")
 
     # —— 毛选（真实文库轮换；LLM 只写大白话）——
     if MODE == "curated":
-        mao, mao_src = pick(MAO_POOL, date_str), "offline"
+        mao, mao_src = pick(MAO_POOL, date_str, avoid_mao), "offline"
         print(f"[毛选] 精选库 -> {mao['title']}")
     else:
         real = fetch_real_mao(date_str)
@@ -518,11 +587,11 @@ def generate():
                 print(f"[毛选] 真实文库+LLM大白话 -> {real['excerpt'][:18]}…")
             else:
                 # 抓到真实原文但 LLM 没出大白话：回退内置库同种子条目，保证有准确大白话
-                mao = pick(MAO_POOL, date_str)
+                mao = pick(MAO_POOL, date_str, avoid_mao)
                 mao_src = "offline-real"  # 真实文库取到原文，但大白话用内置（同样准确）
                 print(f"[毛选] 真实文库取到原文，大白话回退内置 -> {mao['title']}")
         else:
-            mao = pick(MAO_POOL, date_str)
+            mao = pick(MAO_POOL, date_str, avoid_mao)
             mao_src = "offline"
             print(f"[毛选] 抓取失败，回退真实段落库 -> {mao['title']}")
 
@@ -540,6 +609,7 @@ def generate():
     }
     with open(OUTPUT, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
+    save_history(history, date_str, psychology.get("title", ""), mao.get("title", ""))
     print(f"写入 {OUTPUT}（source={overall}）。APK 拉取即可见当日两条。")
     return payload
 
