@@ -315,20 +315,23 @@ def recent_titles(history, date_str, days=AVOID_DAYS):
     """取最近 days 天内已用过的标题（含当天之前的所有记录），用于避重。"""
     cutoff = (datetime.date.fromisoformat(date_str)
               - datetime.timedelta(days=days)).isoformat()
-    psy, mao = set(), set()
+    psy, mao, mao_keys = set(), set(), set()
     for it in history:
         if it.get("date", "") >= cutoff:
             if it.get("psychology"):
                 psy.add(it["psychology"])
             if it.get("mao"):
                 mao.add(it["mao"])
-    return psy, mao
+            if it.get("mao_key"):
+                mao_keys.add(it["mao_key"])
+    return psy, mao, mao_keys
 
 
-def save_history(history, date_str, psy_title, mao_title):
+def save_history(history, date_str, psy_title, mao_title, mao_key=""):
     """按天 upsert 一条记录，只保留最近 120 天。"""
     history = [it for it in history if it.get("date") != date_str]
-    history.append({"date": date_str, "psychology": psy_title, "mao": mao_title})
+    history.append({"date": date_str, "psychology": psy_title, "mao": mao_title,
+                    "mao_key": mao_key})
     history.sort(key=lambda x: x.get("date", ""))
     history = history[-120:]
     try:
@@ -422,15 +425,23 @@ MAO_CORPUS_URLS = [
 ]
 
 
-def fetch_real_mao(date_str):
-    """从真实文库按天取一段真实毛选原文。返回 {title, excerpt, source} 或 None。
-    注意：只取真实文本，绝不生成。"""
-    idx = date_seed(date_str) % len(MAO_CORPUS_URLS)
-    html = try_fetch(MAO_CORPUS_URLS[idx])
-    if not html:
-        return None
-    # 极简去标签（无 bs4 依赖）；真实环境建议换成 BeautifulSoup 提取得更干净。
-    import re
+def mao_fingerprint(excerpt):
+    """毛选去重指纹：去掉标点空白后取前 24 个汉字。
+
+    为什么需要：online 模式下毛选标题恒为「毛选精选（真实文库）」，
+    只比标题等于没比（实测 09-19 与 10-02 抽到同一段原文）。
+    """
+    if not excerpt:
+        return ""
+    s = re.sub(r"[\s，。、；：！？「」《》（）\"'“”‘’…—\-]", "", excerpt)
+    return s[:24]
+
+
+def _extract_candidates(html, limit=15):
+    """从一篇真实文库 HTML 里抽出若干条候选原文（按'有论断味'打分降序）。
+
+    只做抽取与排序，绝不改写原文。
+    """
     text = re.sub(r"<script.*?</script>", " ", html, flags=re.S)
     text = re.sub(r"<style.*?</style>", " ", text, flags=re.S)
     text = re.sub(r"<[^>]+>", " ", text)
@@ -447,27 +458,54 @@ def fetch_real_mao(date_str):
         "自力更生", "艰苦奋斗", "为人民服务", "不会", "不可", "应当", "须得", "务必",
         "定要", "总要", "均须", "都应", "统统", "一律", "一概", "完全", "彻底",
     ]
-    best, best_score = None, -999
+    scored = []
     for s in sentences:
         cn = sum(1 for c in s if "\u4e00" <= c <= "\u9fff")
         if cn < 25 or len(s) > 220:
             continue
         score = sum(3 for w in guidance if w in s) - sum(1 for c in s if c.isdigit())
-        if score > best_score:
-            best_score, best = score, s
-    if best:
-        return {"title": "毛选精选（真实文库）", "excerpt": best + "。",
-                "source": "marxists.org 真实文库"}
-    # 兜底：取最长连续中文段中间窗口
-    runs = re.findall(r"[\u4e00-\u9fff]+", text)
-    runs = [r for r in runs if len(r) >= 30]
-    if runs:
-        body = max(runs, key=len)
-        start = max(0, len(body) // 2 - 60)
-        excerpt = body[start:start + 120].strip()
-        if excerpt:
-            return {"title": "毛选精选（真实文库）", "excerpt": excerpt + "。",
-                    "source": "marxists.org 真实文库"}
+        scored.append((score, s))
+    scored.sort(key=lambda x: -x[0])
+    return [s + "。" for _, s in scored[:limit]]
+
+
+def fetch_real_mao(date_str, avoid_keys=None):
+    """从真实文库按天取一段真实毛选原文。返回 {title, excerpt, source} 或 None。
+
+    避重策略（2026-10-02 修）：URL 只有 4 篇、早先每篇固定只取 1 句 → 实际只有
+    4 种内容，必然重复。现在改为「每篇取多条候选 + URL 与候选双层线性探测」，
+    用原文指纹（前 24 字）避开近 45 天已用段落。
+    注意：只取真实文本，绝不生成。
+    """
+    avoid_keys = avoid_keys or set()
+    n_url = len(MAO_CORPUS_URLS)
+    start_url = date_seed(date_str) % n_url
+    for u_off in range(n_url):
+        html = try_fetch(MAO_CORPUS_URLS[(start_url + u_off) % n_url])
+        if not html:
+            continue
+        cands = _extract_candidates(html)
+        if not cands:
+            continue
+        start = date_seed(date_str) % len(cands)
+        for i in range(len(cands)):
+            ex = cands[(start + i) % len(cands)]
+            if mao_fingerprint(ex) not in avoid_keys:
+                return {"title": "毛选精选（真实文库）", "excerpt": ex,
+                        "source": "marxists.org 真实文库"}
+    # 全部候选都撞车（或抓取全失败）：兜底取最长连续中文段中间窗口
+    html = try_fetch(MAO_CORPUS_URLS[start_url])
+    if html:
+        text = re.sub(r"<[^>]+>", " ", html)
+        runs = re.findall(r"[\u4e00-\u9fff]+", text)
+        runs = [r for r in runs if len(r) >= 30]
+        if runs:
+            body = max(runs, key=len)
+            s = max(0, len(body) // 2 - 60)
+            excerpt = body[s:s + 120].strip()
+            if excerpt:
+                return {"title": "毛选精选（真实文库）", "excerpt": excerpt + "。",
+                        "source": "marxists.org 真实文库"}
     return None
 
 
@@ -562,8 +600,9 @@ def generate():
 
     # —— 历史账本：算出近 45 天用过的标题，两条栏目都拿来避重 ——
     history = load_history()
-    avoid_psy, avoid_mao = recent_titles(history, date_str)
-    print(f"[避重] 近{AVOID_DAYS}天已用 心理{len(avoid_psy)}条 / 毛选{len(avoid_mao)}条")
+    avoid_psy, avoid_mao, avoid_mao_keys = recent_titles(history, date_str)
+    print(f"[避重] 近{AVOID_DAYS}天已用 心理{len(avoid_psy)}条 / 毛选{len(avoid_mao)}条"
+          f"（原文指纹{len(avoid_mao_keys)}条）")
 
     # —— 心理哲学 ——
     if MODE == "curated":
@@ -578,7 +617,7 @@ def generate():
         mao, mao_src = pick(MAO_POOL, date_str, avoid_mao), "offline"
         print(f"[毛选] 精选库 -> {mao['title']}")
     else:
-        real = fetch_real_mao(date_str)
+        real = fetch_real_mao(date_str, avoid_mao_keys)
         if real:
             plain = gen_mao_plain(real["excerpt"])
             if plain:
@@ -609,7 +648,8 @@ def generate():
     }
     with open(OUTPUT, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
-    save_history(history, date_str, psychology.get("title", ""), mao.get("title", ""))
+    save_history(history, date_str, psychology.get("title", ""), mao.get("title", ""),
+                 mao_fingerprint(mao.get("excerpt", "")))
     print(f"写入 {OUTPUT}（source={overall}）。APK 拉取即可见当日两条。")
     return payload
 
