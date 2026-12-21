@@ -1,13 +1,17 @@
 {
-  "name": "每日精选 · 心理哲学 & 毛选",
-  "short_name": "每日精选",
-  "description": "每天一条心理哲学 + 一条毛选，附大白话解释",
-  "start_url": "index.html",
-  "scope": ".",
+  "name": "每日一思 · 口袋里的心理哲学与毛选",
+  "short_name": "每日一思",
+  "description": "每天两条：一条心理哲学，一条毛选精选。读一点，想一下，用一次。支持离线阅读、往期检索、打卡、收藏与笔记。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#15151f",
-  "theme_color": "#15151f",
+  "background_color": "#f4efe4",
+  "theme_color": "#1b7a66",
   "orientation": "portrait",
+  "categories": ["education", "lifestyle", "books"],
   "icons": [
     {
       "src": "icon-192.png",
@@ -20,6 +24,22 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "翻往期",
+      "short_name": "往期",
+      "description": "搜索并阅读往期内容",
+      "url": "./index.html#archive",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "我的阅读足迹",
+      "short_name": "我的",
+      "description": "查看打卡、收藏与笔记",
+      "url": "./index.html#mine",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

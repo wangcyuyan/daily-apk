@@ -1,16 +1,33 @@
-# ===== 构建产物（可再生，没必要进版本库）=====
+# ===== 构建产物（可再生） =====
 apk-shell/.gradle/
 apk-shell/app/build/
+apk-shell/build/
 *.apk
 daily-app.apk
 
-# ===== WorkBuddy 项目数据 =====
-.workbuddy/
+# ===== 密钥与本地数据（绝不提交） =====
+.env
+.env.*
+!.env.example
+generator/.env
+*.keystore
+*.jks
 
 # ===== Python 缓存 =====
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.pytest-tmp*/
+pytest-cache-files-*/
 
-# ===== 密钥（DeepSeek / LLM key，绝不提交）=====
-.env
-generator/.env
+# ===== 本地测试 / 预览临时文件 =====
+.vendor/
+.tmp/
+artifacts/
+tests/_work/
+
+# ===== 编辑器 / 系统 =====
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

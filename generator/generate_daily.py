@@ -19,6 +19,7 @@
     · 在 WorkBuddy 自动化里跑时，可把密钥注入环境变量，或让自动化本身产内容后写 data.json。
 """
 
+import argparse
 import json
 import os
 import sys
@@ -27,6 +28,11 @@ import hashlib
 import urllib.request
 import urllib.error
 import re
+
+try:
+    from validate_data import SCHEMA_VERSION, validate_entry, validate_archive
+except ImportError:  # 作为包导入时
+    from .validate_data import SCHEMA_VERSION, validate_entry, validate_archive
 
 # ---------- 配置 ----------
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,6 +61,8 @@ _load_env_file(os.path.join(HERE, ".env"))
 # 关键：网页(index.html) fetch 的是同目录的 data.json，即 docs/data.json。
 # 生成内容必须落在这里，APK 每天拉取的才是当天最新；否则会一直显示旧数据。
 OUTPUT = os.path.join(HERE, "..", "docs", "data.json")
+# 往期归档（网页“往期”页签读取；每天 upsert，保留一年）
+ARCHIVE = os.path.join(HERE, "..", "docs", "archive.json")
 # 近 N 天选题历史（用于去重的本地账本，不进版本库之外的任何地方）
 HISTORY = os.path.join(HERE, "history.json")
 AVOID_DAYS = 45
@@ -301,10 +309,30 @@ def date_seed(date_str):
     return int(hashlib.sha256(date_str.encode("utf-8")).hexdigest(), 16)
 
 
-def load_history():
+def _atomic_write_json(path, data, *, indent=2):
+    """先写同目录临时文件，再 os.replace；读者永远看不到写了一半的 JSON。"""
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    tmp_path = os.path.abspath(path) + ".tmp"
+    try:
+        with open(tmp_path, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(data, f, ensure_ascii=False, indent=indent)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+
+
+def load_history(path=None):
     """读取历史选题账本：[{date, psychology, mao}, ...]；文件不存在返回空列表。"""
     try:
-        with open(HISTORY, "r", encoding="utf-8") as f:
+        with open(path or HISTORY, "r", encoding="utf-8") as f:
             items = json.load(f)
         return items if isinstance(items, list) else []
     except (FileNotFoundError, ValueError):
@@ -312,12 +340,16 @@ def load_history():
 
 
 def recent_titles(history, date_str, days=AVOID_DAYS):
-    """取最近 days 天内已用过的标题（含当天之前的所有记录），用于避重。"""
+    """取 [date_str - days, date_str) 内已用过的标题，用于避重。
+
+    只统计目标日期之前的记录：这样同一天重跑（或补跑往期）时结果稳定，
+    不会被当天上一次生成或未来日期的历史干扰。
+    """
     cutoff = (datetime.date.fromisoformat(date_str)
               - datetime.timedelta(days=days)).isoformat()
     psy, mao, mao_keys = set(), set(), set()
     for it in history:
-        if it.get("date", "") >= cutoff:
+        if cutoff <= it.get("date", "") < date_str:
             if it.get("psychology"):
                 psy.add(it["psychology"])
             if it.get("mao"):
@@ -327,7 +359,7 @@ def recent_titles(history, date_str, days=AVOID_DAYS):
     return psy, mao, mao_keys
 
 
-def save_history(history, date_str, psy_title, mao_title, mao_key=""):
+def save_history(history, date_str, psy_title, mao_title, mao_key="", path=None):
     """按天 upsert 一条记录，只保留最近 120 天。"""
     history = [it for it in history if it.get("date") != date_str]
     history.append({"date": date_str, "psychology": psy_title, "mao": mao_title,
@@ -335,8 +367,7 @@ def save_history(history, date_str, psy_title, mao_title, mao_key=""):
     history.sort(key=lambda x: x.get("date", ""))
     history = history[-120:]
     try:
-        with open(HISTORY, "w", encoding="utf-8") as f:
-            json.dump(history, f, ensure_ascii=False, indent=2)
+        _atomic_write_json(path or HISTORY, history)
     except OSError as e:
         print(f"[历史] 写入失败（不影响今日内容）：{e}")
 
@@ -481,7 +512,8 @@ def fetch_real_mao(date_str, avoid_keys=None):
     n_url = len(MAO_CORPUS_URLS)
     start_url = date_seed(date_str) % n_url
     for u_off in range(n_url):
-        html = try_fetch(MAO_CORPUS_URLS[(start_url + u_off) % n_url])
+        url = MAO_CORPUS_URLS[(start_url + u_off) % n_url]
+        html = try_fetch(url)
         if not html:
             continue
         cands = _extract_candidates(html)
@@ -492,7 +524,7 @@ def fetch_real_mao(date_str, avoid_keys=None):
             ex = cands[(start + i) % len(cands)]
             if mao_fingerprint(ex) not in avoid_keys:
                 return {"title": "毛选精选（真实文库）", "excerpt": ex,
-                        "source": "marxists.org 真实文库"}
+                        "source": "marxists.org 真实文库", "source_url": url}
     # 全部候选都撞车（或抓取全失败）：兜底取最长连续中文段中间窗口
     html = try_fetch(MAO_CORPUS_URLS[start_url])
     if html:
@@ -505,7 +537,8 @@ def fetch_real_mao(date_str, avoid_keys=None):
             excerpt = body[s:s + 120].strip()
             if excerpt:
                 return {"title": "毛选精选（真实文库）", "excerpt": excerpt + "。",
-                        "source": "marxists.org 真实文库"}
+                        "source": "marxists.org 真实文库",
+                        "source_url": MAO_CORPUS_URLS[start_url]}
     return None
 
 
@@ -548,7 +581,7 @@ def _parse_field(raw, marker, next_markers):
 
 
 def gen_psychology(date_str, avoid=None):
-    """每天一条新鲜的心理/哲学概念 + 大白话 + 对当代年轻人的启示；失败回退精选库。"""
+    """每天一条新鲜的心理/哲学概念 + 大白话 + 今日一用 + 思考题；失败回退精选库。"""
     avoid = avoid or set()
     sys_p = "每天给用户一条心理学或哲学概念。纯文本，绝对不要使用任何 markdown 符号" \
             "（不要出现 ** # * ` 等）。格式必须严格为以下字段，每个字段单独一行，" \
@@ -556,29 +589,35 @@ def gen_psychology(date_str, avoid=None):
             "概念名：（简短概念名，2~10字）\n" \
             "一句话解释：（一句话解释这个概念，50字内）\n" \
             "大白话：（结合生活场景的解释，200字内）\n" \
-            "启示：（这条概念对20岁上下的年轻人有什么具体、可落地的行动启示，100字内，不要空话套话）\n" \
+            "今日一用：（今天可以立刻做的一个具体小动作，100字内，不要空话套话）\n" \
+            "思考题：（一个引导自我观察的问题，50字内）\n" \
             "出处（可选）：（概念来源，可有可无）\n" \
             "不要重复常见套话，力求新鲜易懂。"
+    fields = ["一句话解释", "大白话", "今日一用", "启示", "思考题", "出处"]
     ban_hint = ("。注意：近期已经讲过这些概念，绝对不要重复，也不要换汤不换药地讲同一个概念："
                 + "、".join(sorted(avoid))[:400]) if avoid else ""
     raw = None
     for attempt in range(2):  # 撞车就带着更强的措辞再要一次
-        raw = call_llm(sys_p, "今天是" + date_str + "，请给一条今天的概念。" + ban_hint)
-        if not raw:
+        candidate = call_llm(sys_p, "今天是" + date_str + "，请给一条今天的概念。" + ban_hint)
+        if not candidate:
             break
-        t = _parse_field(strip_md(raw), "概念名", ["一句话解释", "大白话", "启示", "出处"])
+        raw = candidate
+        t = _parse_field(strip_md(raw), "概念名", fields)
         if not t or t not in avoid:
             break
+        raw = None
         ban_hint = (f"。你刚刚给的「{t}」近期已经讲过了，必须换一个完全不同的概念，"
                     "不要只是换个说法。" + ban_hint)
     if not raw:
         return pick(PSYCHOLOGY_POOL, date_str, avoid), "offline"
     raw = strip_md(raw)
 
-    title = _parse_field(raw, "概念名", ["一句话解释", "大白话", "启示", "出处"])
-    content = _parse_field(raw, "一句话解释", ["大白话", "启示", "出处"])
-    plain_text = _parse_field(raw, "大白话", ["启示", "出处"])
-    insight_text = _parse_field(raw, "启示", ["出处"])
+    title = _parse_field(raw, "概念名", fields)
+    content = _parse_field(raw, "一句话解释", fields)
+    plain_text = _parse_field(raw, "大白话", ["今日一用", "启示", "思考题", "出处"])
+    action_text = (_parse_field(raw, "今日一用", ["启示", "思考题", "出处"])
+                   or _parse_field(raw, "启示", ["思考题", "出处"]) or "")
+    question_text = _parse_field(raw, "思考题", ["出处"]) or ""
 
     # 兜底：任何字段缺失时，用老式第一行/剩余行拆分，保证不空
     if not title:
@@ -589,23 +628,169 @@ def gen_psychology(date_str, avoid=None):
         concept = re.sub(r"^\s*概念名[：:]\s*", "", concept)
         content = "\n".join(concept.splitlines()[1:])[:160] if "\n" in concept else concept
 
+    # 内容质量闸门：关键字段不完整就回退精选库，不把半成品写上线
+    if not content or len((plain_text or "").strip()) < 20:
+        return pick(PSYCHOLOGY_POOL, date_str, avoid), "offline"
     return {"title": title[:40], "content": content[:160], "plain": plain_text or "",
-            "insight": insight_text or "", "source": "LLM 实时生成"}, "online"
+            "action": action_text.strip(), "question": question_text.strip(),
+            "insight": action_text.strip(), "source": "LLM 实时生成"}, "online"
 
 
-def generate():
-    today = datetime.date.today()
-    date_str = today.isoformat()
-    print(f"[模式] MODE={MODE}  日期={date_str}")
+# 精选库的“今日一用”：给最常见的几个概念写具体动作，其余走通用模板
+PSY_ACTIONS = {
+    "心流（Flow）": "把今天最重要的一件事拆成“比现有能力难一点点”的小目标，关掉通知专注做 25 分钟。",
+    "损失厌恶（Loss Aversion）": "做决定前写两句：我在怕失去什么？如果没有这份害怕，我还会这样选吗？",
+    "自我实现预言（Self-fulfilling Prophecy）": "今天把一句“我不行”改写成“我还没学会，下一步先做……”，然后真的去做那一步。",
+    "邓宁-克鲁格效应（Dunning-Kruger）": "挑一个你觉得自己“已经懂了”的小主题，试着讲给外行听；卡壳的地方就是该补的课。",
+    "认知重构（Cognitive Restructuring）": "下次情绪上来时，先写下脑中的那句话，再问自己：这是事实，还是我的脑补？",
+    "成长型思维（Growth Mindset）": "今天遇到一个小挫折时，把“我不擅长”改成“我还没掌握”，再补一个 10 分钟的练习。",
+    "斯多葛控制二分法": "把此刻的烦恼列成两栏：能控制的、控制不了的；只对第一栏写一个下一步动作。",
+    "峰终定律（Peak-End Rule）": "给今天安排一个让你期待的小高光，并在结束前认真收个尾：一句感谢、一次整理或一段散步。",
+    "锚定效应（Anchoring）": "今天遇到一个报价或“原价”时，先不看它，自己独立估一个数，再比较差距。",
+    "认知失调（Cognitive Dissonance）": "察觉自己为某个行为找理由时，先停三秒，只问：我真正想要的结果是什么？",
+    "破窗效应（Broken Windows）": "挑身边一个最小的失序——桌面、未读消息或拖延的小事——今天就修好它。",
+    "情绪粒度（Emotional Granularity）": "现在给情绪起一个更精确的名字，比如“委屈”“失望”或“担心”，再写一句它想提醒你什么。",
+    "自我决定论（Self-Determination）": "挑一件今天要做的事，写下它如何满足自主、胜任或联结中的一项，再决定投入多少。",
+    "社会认同（Social Proof）": "今天的某个选择，先问一句：这是我想要的，还是因为大家都在做？",
+}
+
+
+def infer_tags(kind, title, plain=""):
+    text = f"{title} {plain}"
+    if kind == "psychology":
+        base = "心理"
+        groups = [
+            ("情绪", ["情绪", "焦虑", "恐惧", "倦怠", "痛苦", "压力", "开心", "难受"]),
+            ("决策", ["决策", "判断", "选择", "偏差", "锚定", "损失", "拖延", "沉没", "效应"]),
+            ("成长", ["成长", "思维", "能力", "心流", "动机", "自律", "目标", "习惯", "学习"]),
+            ("关系", ["社会", "关系", "认同", "沟通", "从众", "群体", "他人", "倾听"]),
+            ("自我", ["自我", "认知", "自尊", "身份", "意义", "幸福", "价值"]),
+        ]
+    else:
+        base = "毛选"
+        groups = [
+            ("实践", ["实践", "调查", "实际", "试验", "行动", "动手", "做到"]),
+            ("方法", ["矛盾", "分析", "方法", "战略", "战术", "计划", "路线", "关键", "问题"]),
+            ("心态", ["谦虚", "谨慎", "艰苦奋斗", "乐观", "困难", "胜利", "包袱", "批评"]),
+            ("人民", ["人民", "群众", "团结", "服务", "同志", "基层"]),
+            ("学习", ["学习", "知识", "理论", "研究", "改造", "本领"]),
+        ]
+    tags = [base]
+    for tag, words in groups:
+        if any(w in text for w in words):
+            tags.append(tag)
+        if len(tags) >= 3:
+            break
+    return tags
+
+
+def default_question(kind, title):
+    if kind == "psychology":
+        return f"今天哪一刻，你看到了「{title}」的影子？"
+    return f"最近哪件事，可以用「{title}」换一种做法？"
+
+
+def default_action(kind, title, insight=""):
+    insight = (insight or "").strip()
+    if insight:
+        return insight
+    if kind == "psychology":
+        return f"今天挑一件正在做的事，用「{title}」的角度观察一次自己的反应，并记下一个下一步动作。"
+    return f"今天遇到一个小问题时，先按「{title}」的思路想一遍，再决定下一步。"
+
+
+def enrich_card(card, kind, origin):
+    """给新旧卡片补齐 schema v2 字段；origin=online 表示大白话由 LLM 实时生成。"""
+    d = dict(card)
+    title = str(d.get("title", "")).strip()
+    d["title"] = title
+    d["plain"] = norm_plain(str(d.get("plain", "") or ""))
+    if kind == "psychology":
+        d["content"] = str(d.get("content", "") or "").strip()
+    else:
+        d["excerpt"] = str(d.get("excerpt", "") or "").strip()
+    insight = str(d.get("insight", "") or "").strip()
+    d["insight"] = insight
+    action = str(d.get("action", "") or "").strip()
+    if not action and kind == "psychology":
+        action = PSY_ACTIONS.get(title, "")
+    if not action:
+        action = default_action(kind, title, insight)
+    d["action"] = action[:800]
+    d["question"] = (str(d.get("question", "") or "").strip()
+                     or default_question(kind, title))[:240]
+    d["source"] = str(d.get("source", "") or "").strip()
+    d["source_url"] = str(d.get("source_url", "") or "").strip()
+    d["tags"] = list(d.get("tags") or [])[:8] or infer_tags(kind, title, d["plain"])
+    d["plain_ai"] = bool(origin == "online")
+    return d
+
+
+def _normalize_entry(payload):
+    """把旧版 data.json / archive entry 升级到 schema v2（迁移时按离线解读处理）。"""
+    date_str = str(payload.get("date", ""))
+    source = payload.get("source") if payload.get("source") in ("online", "mixed", "offline") else "offline"
+    mode = payload.get("mode") if payload.get("mode") in ("live", "curated") else "curated"
+    generated_at = payload.get("generated_at") or f"{date_str}T00:00:00"
+    entry = {
+        "schema_version": SCHEMA_VERSION,
+        "date": date_str,
+        "generated_at": generated_at,
+        "mode": mode,
+        "source": source,
+        "psychology": enrich_card(payload.get("psychology", {}), "psychology", "offline"),
+        "mao": enrich_card(payload.get("mao", {}), "mao", "offline"),
+    }
+    return entry
+
+
+def _load_archive_entries(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    raw_entries = data.get("entries", []) if isinstance(data, dict) else []
+    valid = []
+    for raw in raw_entries:
+        if not isinstance(raw, dict):
+            continue
+        candidate = raw if not validate_entry(raw) else _normalize_entry(raw)
+        if not validate_entry(candidate):
+            valid.append(candidate)
+    valid.sort(key=lambda x: x.get("date", ""))
+    return valid[-365:]
+
+
+def generate(date_str=None, mode=None, *, output=None, archive_path=None,
+             history_path=None, offline=False, now=None, date_obj=None):
+    """生成当天数据并写入 data.json、archive.json、history.json。
+
+    所有路径/日期/模式均可注入，便于在 CI 与单测中确定性运行。
+    """
+    today = date_obj or datetime.date.today()
+    date_str = date_str or today.isoformat()
+    try:
+        datetime.date.fromisoformat(date_str)
+    except ValueError as exc:
+        raise ValueError(f"日期格式错误（需要 YYYY-MM-DD）：{date_str}") from exc
+    mode = "curated" if offline else (mode or MODE)
+    if mode not in ("live", "curated"):
+        raise ValueError(f"未知模式：{mode}")
+    output_path = output or OUTPUT
+    archive_file = archive_path or ARCHIVE
+    history_file = history_path or HISTORY
+    now = now or datetime.datetime.now().replace(microsecond=0)
+    print(f"[模式] MODE={mode}  日期={date_str}")
 
     # —— 历史账本：算出近 45 天用过的标题，两条栏目都拿来避重 ——
-    history = load_history()
+    history = load_history(history_file)
     avoid_psy, avoid_mao, avoid_mao_keys = recent_titles(history, date_str)
     print(f"[避重] 近{AVOID_DAYS}天已用 心理{len(avoid_psy)}条 / 毛选{len(avoid_mao)}条"
           f"（原文指纹{len(avoid_mao_keys)}条）")
 
     # —— 心理哲学 ——
-    if MODE == "curated":
+    if mode == "curated":
         psychology, psy_src = pick(PSYCHOLOGY_POOL, date_str, avoid_psy), "offline"
         print(f"[心理哲学] 精选库 -> {psychology['title']}")
     else:
@@ -613,7 +798,7 @@ def generate():
         print(f"[心理哲学] {'LLM实时' if psy_src=='online' else '回退精选库'} -> {psychology['title']}")
 
     # —— 毛选（真实文库轮换；LLM 只写大白话）——
-    if MODE == "curated":
+    if mode == "curated":
         mao, mao_src = pick(MAO_POOL, date_str, avoid_mao), "offline"
         print(f"[毛选] 精选库 -> {mao['title']}")
     else:
@@ -627,32 +812,74 @@ def generate():
             else:
                 # 抓到真实原文但 LLM 没出大白话：回退内置库同种子条目，保证有准确大白话
                 mao = pick(MAO_POOL, date_str, avoid_mao)
-                mao_src = "offline-real"  # 真实文库取到原文，但大白话用内置（同样准确）
+                mao_src = "offline"  # 大白话回退内置，按离线解读展示
                 print(f"[毛选] 真实文库取到原文，大白话回退内置 -> {mao['title']}")
         else:
             mao = pick(MAO_POOL, date_str, avoid_mao)
             mao_src = "offline"
             print(f"[毛选] 抓取失败，回退真实段落库 -> {mao['title']}")
 
-    overall = "online" if (psy_src == "online" and mao_src == "online") else "offline"
+    online_count = sum(src == "online" for src in (psy_src, mao_src))
+    overall = "online" if online_count == 2 else ("mixed" if online_count == 1 else "offline")
     payload = {
+        "schema_version": SCHEMA_VERSION,
         "date": date_str,
-        "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
-        "mode": MODE,
+        "generated_at": now.isoformat(timespec="seconds"),
+        "mode": mode,
         "source": overall,
-        "psychology": {**psychology, "plain": norm_plain(psychology.get("plain", "")),
-                       "insight": psychology.get("insight", "")},
-        "mao": {**mao, "plain": norm_plain(mao.get("plain", "")),
-                "insight": mao.get("insight", "")},
-        "pools": {"psychology": PSYCHOLOGY_POOL, "mao": MAO_POOL},
+        "psychology": enrich_card(psychology, "psychology", psy_src),
+        "mao": enrich_card(mao, "mao", mao_src),
     }
-    with open(OUTPUT, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+    errors = validate_entry(payload)
+    if errors:
+        raise ValueError("生成内容未通过校验，未覆盖旧数据：\n  - " + "\n  - ".join(errors))
+
+    # —— 往期归档：若还没有归档，先把当前线上旧数据迁移进来 ——
+    entries = _load_archive_entries(archive_file)
+    if not entries and os.path.exists(output_path):
+        try:
+            with open(output_path, "r", encoding="utf-8") as f:
+                existing = json.load(f)
+        except (OSError, ValueError):
+            existing = None
+        if isinstance(existing, dict):
+            candidate = existing if not validate_entry(existing) else _normalize_entry(existing)
+            if not validate_entry(candidate):
+                entries = [candidate]
+    entries = [e for e in entries if e.get("date") != date_str]
+    entries.append(payload)
+    entries.sort(key=lambda e: e.get("date", ""))
+    entries = entries[-365:]
+    archive_obj = {
+        "schema_version": SCHEMA_VERSION,
+        "updated_at": now.isoformat(timespec="seconds"),
+        "entries": entries,
+    }
+    archive_errors = validate_archive(archive_obj)
+    if archive_errors:
+        raise ValueError("归档未通过校验，未覆盖旧数据：\n  - " + "\n  - ".join(archive_errors))
+
+    _atomic_write_json(output_path, payload)
+    _atomic_write_json(archive_file, archive_obj)
     save_history(history, date_str, psychology.get("title", ""), mao.get("title", ""),
-                 mao_fingerprint(mao.get("excerpt", "")))
-    print(f"写入 {OUTPUT}（source={overall}）。APK 拉取即可见当日两条。")
+                 mao_fingerprint(mao.get("excerpt", "")), path=history_file)
+    print(f"写入 {output_path}（source={overall}）；归档 {len(entries)} 天。")
     return payload
 
 
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="每日一思内容生成器")
+    parser.add_argument("--date", help="指定日期 YYYY-MM-DD（默认今天）")
+    parser.add_argument("--mode", choices=("live", "curated"), help="生成模式（默认取 GEN_MODE 或 live）")
+    parser.add_argument("--offline", action="store_true", help="仅用内置精选库（等价 --mode curated）")
+    parser.add_argument("--output", help="data.json 输出路径")
+    parser.add_argument("--archive", help="archive.json 输出路径")
+    parser.add_argument("--history", help="history.json 路径")
+    args = parser.parse_args(argv)
+    generate(args.date, args.mode, output=args.output, archive_path=args.archive,
+             history_path=args.history, offline=args.offline)
+    return 0
+
+
 if __name__ == "__main__":
-    generate()
+    sys.exit(main())

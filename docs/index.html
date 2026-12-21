@@ -1,119 +1,217 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#15151f">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
-<title>每日精选 · 心理哲学 & 毛选</title>
-<style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: #0f1115; color: #e6e8ee; line-height: 1.75;
-    padding: env(safe-area-inset-top) 18px 40px;
-  }
-  .hero { max-width: 600px; margin: 0 auto; }
-  .date { color: #7aa2f7; font-size: 13px; letter-spacing: 1px; }
-  h1 { font-size: 24px; margin: 8px 0 18px; }
-  .card {
-    background: #1a1d27; border: 1px solid #2a2f3e; border-radius: 16px;
-    padding: 18px 20px; margin: 16px 0;
-  }
-  .tag {
-    display: inline-block; font-size: 12px; padding: 3px 10px; border-radius: 999px;
-    margin-bottom: 10px; font-weight: 600;
-  }
-  .tag.psy { background: #1f2d1c; color: #9ece6a; }
-  .tag.mao { background: #2d1f1f; color: #f7768e; }
-  .card .title { font-size: 19px; font-weight: 700; margin-bottom: 8px; }
-  .card .quote { font-size: 15px; color: #cdd2e0; border-left: 3px solid #3b4261; padding-left: 12px; margin: 10px 0; }
-  .card .plain {
-    font-size: 14px; color: #a9b0c4; background: #14161e; border-radius: 10px;
-    padding: 12px 14px; margin-top: 10px;
-  }
-  .card .plain b { color: #e0af68; font-weight: 600; }
-  .card .insight {
-    font-size: 14px; color: #c8b6f0; background: #181428; border-left: 3px solid #7a5cff;
-    border-radius: 10px; padding: 12px 14px; margin-top: 10px;
-  }
-  .card .insight b { color: #b18cff; font-weight: 600; }
-  .card .source { font-size: 12px; color: #6b7089; margin-top: 10px; }
-  .src { color: #6b7089; font-size: 12px; margin-top: 24px; text-align: center; }
-  .loading { opacity: .6; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="每日一思：每天两条，一条心理哲学，一条毛选精选。读一点，想一下，用一次。">
+  <meta name="theme-color" content="#f5f1e8">
+  <title>每日一思 · 口袋里的心理哲学与毛选</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // 尽早应用主题与字号，避免首屏闪烁
+    (function () {
+      try {
+        var savedTheme = JSON.parse(localStorage.getItem('dfh:theme') || 'null');
+        var dark = savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        var font = Number(localStorage.getItem('dfh:font') || '1');
+        var steps = [0.94, 1, 1.08, 1.16];
+        if (!Number.isFinite(font) || font < 0 || font > 3) font = 1;
+        document.documentElement.style.setProperty('--text-scale', String(steps[Math.round(font)]));
+      } catch (e) { /* 隐私模式下忽略 */ }
+    })();
+  </script>
 </head>
 <body>
-  <div class="hero">
-    <div class="date" id="date">加载中…</div>
-    <h1 id="title" class="loading">正在拉取今日内容</h1>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#today" id="brandLink" aria-label="每日一思 首页">
+        <img class="brand-icon" src="icon-192.png" width="38" height="38" alt="">
+        <span class="brand-text">
+          <strong>每日一思</strong>
+          <small>口袋里的心理哲学与毛选</small>
+        </span>
+      </a>
+      <div class="top-actions">
+        <button class="icon-btn install-btn" id="installBtn" type="button" hidden title="安装到桌面">安装</button>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="切换浅色或深色主题" title="切换主题">☾</button>
+      </div>
+    </header>
 
-    <div class="card" id="psyCard">
-      <span class="tag psy">🧠 心理哲学</span>
-      <div class="title" id="psyTitle">…</div>
-      <div class="quote" id="psyQuote">…</div>
-      <div class="plain" id="psyPlain">…</div>
-      <div class="insight" id="psyInsight" style="display:none">…</div>
-      <div class="source" id="psySrc"></div>
-    </div>
+    <main id="main">
+      <!-- 今日 -->
+      <section class="view" id="view-today" aria-label="今日内容">
+        <div class="status-banner" id="statusBanner" hidden></div>
 
-    <div class="card" id="maoCard">
-      <span class="tag mao">📕 毛选精选</span>
-      <div class="title" id="maoTitle">…</div>
-      <div class="quote" id="maoQuote">…</div>
-      <div class="plain" id="maoPlain">…</div>
-      <div class="insight" id="maoInsight" style="display:none">…</div>
-      <div class="source" id="maoSrc"></div>
-    </div>
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow" id="todayDate">每日一思</p>
+            <h1 id="todayHeadline">今天，读两页。</h1>
+            <p class="hero-sub" id="todaySub">一条心理哲学，一条毛选精选。读一点，想一下，用一次。</p>
+          </div>
+          <div class="streak-badge" title="连续阅读天数">
+            <strong id="streakNum">0</strong>
+            <span>连续阅读</span>
+          </div>
+        </section>
 
-    <div class="src" id="src"></div>
+        <div id="todayCards" class="cards" aria-live="polite">
+          <div class="daily-card skeleton-card" aria-hidden="true">
+            <div class="skeleton sk-short"></div>
+            <div class="skeleton sk-title"></div>
+            <div class="skeleton sk-line"></div>
+            <div class="skeleton sk-line"></div>
+            <div class="skeleton sk-block"></div>
+          </div>
+          <div class="daily-card skeleton-card" aria-hidden="true">
+            <div class="skeleton sk-short"></div>
+            <div class="skeleton sk-title"></div>
+            <div class="skeleton sk-line"></div>
+            <div class="skeleton sk-line"></div>
+            <div class="skeleton sk-block"></div>
+          </div>
+        </div>
+
+        <div class="today-actions" id="todayActions" hidden>
+          <button class="btn primary" id="markReadBtn" type="button">✓ 今日读完，打卡</button>
+          <span class="today-hint" id="todayHint">读完两页，给今天留个记号。</span>
+        </div>
+
+        <section class="note-card" id="todayNoteCard" hidden>
+          <div class="note-head">
+            <label for="todayNote">今日随想</label>
+            <span class="note-status" id="noteStatus">仅保存在本机</span>
+          </div>
+          <textarea id="todayNote" rows="3" placeholder="一句话记下今天的一点触动……" maxlength="2000"></textarea>
+          <div class="note-foot">
+            <span>不用写得漂亮，真实就好。</span>
+            <span>🔒 不会上传</span>
+          </div>
+        </section>
+
+        <details class="about-card">
+          <summary>关于这一页</summary>
+          <div class="about-body">
+            <p id="dataMeta">每天两条：心理哲学与毛选精选。每条都配有“大白话”“今日一用”和“想一想”。</p>
+            <p>毛选原文只来自真实文库或内置核实段落，AI 仅辅助写解读；带“AI 解读”标识的卡片由模型实时生成。内容仅供日常阅读与思考，不构成专业建议。</p>
+            <p>打卡、收藏、笔记只保存在你的浏览器里；不需要注册，也没有追踪脚本。支持离线打开最近同步的一期。</p>
+          </div>
+        </details>
+      </section>
+
+      <!-- 往期 -->
+      <section class="view" id="view-archive" aria-label="往期内容" hidden>
+        <section class="page-head">
+          <p class="eyebrow">往期</p>
+          <h1>翻一翻，慢慢读</h1>
+          <p class="page-sub" id="archiveSub">把错过的那些天，找回来读。</p>
+        </section>
+
+        <div class="archive-tools">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input id="searchInput" type="search" placeholder="搜概念、原文或标签……" autocomplete="off" aria-label="搜索往期内容">
+          </div>
+          <div class="chips" id="tagChips" role="group" aria-label="按标签筛选"></div>
+        </div>
+
+        <div id="archiveList" class="archive-list" aria-live="polite"></div>
+      </section>
+
+      <!-- 我的 -->
+      <section class="view" id="view-mine" aria-label="我的阅读" hidden>
+        <section class="page-head">
+          <p class="eyebrow">我的</p>
+          <h1>你的阅读足迹</h1>
+          <p class="page-sub">所有记录只保存在这台设备的浏览器里。</p>
+        </section>
+
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <section class="panel weekly-panel" id="weeklyPanel" aria-label="本周回顾"></section>
+
+        <section class="panel" aria-label="我的收藏">
+          <div class="panel-head">
+            <h2>我的收藏</h2>
+            <span class="panel-count" id="favCount"></span>
+          </div>
+          <div id="favoritesList" class="list-stack"></div>
+        </section>
+
+        <section class="panel" aria-label="我的笔记">
+          <div class="panel-head">
+            <h2>我的笔记</h2>
+            <span class="panel-count" id="notesCount"></span>
+          </div>
+          <div id="notesList" class="list-stack"></div>
+        </section>
+
+        <section class="panel" aria-label="阅读设置">
+          <div class="panel-head"><h2>阅读设置</h2></div>
+          <div class="setting-row">
+            <span>正文字号</span>
+            <div class="stepper">
+              <button type="button" class="step-btn" data-font-delta="-1" aria-label="减小字号">A-</button>
+              <span id="fontValue">标准</span>
+              <button type="button" class="step-btn" data-font-delta="1" aria-label="增大字号">A+</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span>外观主题</span>
+            <button type="button" class="btn ghost small" id="themeBtn2">切换深色 / 浅色</button>
+          </div>
+          <div class="setting-row">
+            <span>离线缓存</span>
+            <span class="muted small" id="offlineInfo">—</span>
+          </div>
+        </section>
+
+        <div class="mine-actions">
+          <button type="button" class="btn ghost" id="exportBtn">导出备份</button>
+          <label class="btn ghost file-btn">导入备份<input type="file" id="importInput" accept="application/json,.json" hidden></label>
+          <button type="button" class="btn danger" id="clearBtn">清除本机数据</button>
+        </div>
+
+        <footer class="page-footer">
+          <strong>每日一思</strong> · 每天两页，慢慢读。<br>
+          内容来自公开仓库，打卡 / 收藏 / 笔记均不离开本机。v2.0
+        </footer>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="主导航">
+      <button class="tab active" type="button" data-tab="today" aria-current="page"><span aria-hidden="true">☀</span>今日</button>
+      <button class="tab" type="button" data-tab="archive"><span aria-hidden="true">▤</span>往期</button>
+      <button class="tab" type="button" data-tab="mine"><span aria-hidden="true">◉</span>我的</button>
+    </nav>
   </div>
 
-<script>
-  function fill(prefix, obj, textKey) {
-    document.getElementById(prefix + 'Title').textContent = obj.title || '';
-    document.getElementById(prefix + 'Quote').textContent = obj[textKey] || '';
-    var plain = document.getElementById(prefix + 'Plain');
-    plain.innerHTML = '<b>大白话：</b>' + (obj.plain || '');
-    var ins = document.getElementById(prefix + 'Insight');
-    if (obj.insight) {
-      ins.style.display = '';
-      ins.innerHTML = '<b>💡 对当代年轻人的启示：</b>' + obj.insight;
-    } else {
-      ins.style.display = 'none';
-    }
-    document.getElementById(prefix + 'Src').textContent = '出处：' + (obj.source || '—');
-  }
+  <!-- 往期阅读弹层 -->
+  <div class="modal" id="readerModal" role="dialog" aria-modal="true" aria-labelledby="readerTitle" hidden>
+    <div class="modal-card" role="document">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">往期阅读</p>
+          <h2 id="readerTitle"></h2>
+          <p class="modal-meta" id="readerMeta"></p>
+        </div>
+        <button type="button" class="icon-btn" id="closeReaderBtn" aria-label="关闭阅读弹层">✕</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn primary small" id="readerReadBtn">✓ 这天读完了</button>
+      </div>
+      <div id="readerBody" class="cards"></div>
+    </div>
+  </div>
 
-  // 同目录拉取 data.json；追加时间戳破坏缓存，保证拿到当天最新
-  fetch('data.json?t=' + Date.now())
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      document.getElementById('date').textContent = d.date;
-      var title = document.getElementById('title');
-      title.textContent = '每日精选 · ' + d.date;
-      title.classList.remove('loading');
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-      if (d.psychology) fill('psy', d.psychology, 'content');
-      if (d.mao) fill('mao', d.mao, 'excerpt');
+  <noscript><p class="noscript">“每日一思”需要启用 JavaScript 才能读取每日内容。</p></noscript>
 
-      document.getElementById('src').textContent =
-        '数据来源：' + (d.source === 'online' ? '联网抓取' : '本地精选库') +
-        ' · 生成于 ' + d.generated_at;
-    })
-    .catch(function (e) {
-      document.getElementById('title').textContent = '加载失败：' + e.message;
-    });
-
-  // 注册 Service Worker（让网页可“添加到主屏幕”并离线可用）
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
-    });
-  }
-</script>
+  <script src="core.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>
