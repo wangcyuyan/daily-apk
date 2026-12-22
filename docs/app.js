@@ -328,7 +328,7 @@
       banner.hidden = true;
       actionsEl.hidden = true;
       noteCard.hidden = true;
-      $('#todayDate').textContent = '每日一思';
+      $('#todayDate').textContent = '毛选';
       $('#streakNum').textContent = '0';
       $('#todaySub').textContent = '每天两条，读一点，想一下，用一次。';
       cardsEl.replaceChildren();
@@ -342,7 +342,7 @@
       return;
     }
 
-    $('#todayDate').textContent = `${Core.longDate(data.date)} · 每日一思`;
+    $('#todayDate').textContent = `${Core.longDate(data.date)} · 毛选`;
     $('#todaySub').textContent = `${Core.sourceLabel(data.source)}。读一点，想一下，用一次。`;
     $('#dataMeta').textContent = `本页数据：${sourceMeta(data)}。`;
     const streak = Core.calcStreak(readDatesArray(), Core.todayISO());
