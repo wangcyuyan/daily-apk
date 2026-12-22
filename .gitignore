@@ -31,3 +31,4 @@ tests/_work/
 .vscode/
 .DS_Store
 Thumbs.db
+.workbuddy/
