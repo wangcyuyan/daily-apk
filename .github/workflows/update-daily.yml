@@ -2,8 +2,8 @@ name: Update daily content
 
 on:
   schedule:
-    # 每天 23:30 UTC = 北京时间 07:30，生成当天内容并提交回仓库
-    - cron: "30 23 * * *"
+    # 每小时第 5 分钟检查一次（北京时间 xx:05）：当天内容缺失才生成，避免重复
+    - cron: "5 * * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # 统一用北京时间：schedule 在 UTC 23:30 触发时，北京已是次日 07:30
+      # 统一用北京时间：定时任务按北京时间计算“今天”，00:05 后即可生成当天内容
       TZ: Asia/Shanghai
     steps:
       - name: Checkout
@@ -43,15 +43,42 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: "pip"
+
+      - name: Decide target date
+        id: target
+        env:
+          INPUT_DATE: ${{ github.event.inputs.date }}
+        run: |
+          TODAY=$(date +%F)
+          TARGET="${INPUT_DATE:-$TODAY}"
+          EXISTING=$(python - <<'PY'
+          import json
+          try:
+              with open("docs/data.json", encoding="utf-8") as f:
+                  print(json.load(f).get("date", ""))
+          except Exception:
+              print("")
+          PY
+          )
+          echo "现有内容日期=${EXISTING:-无}；目标日期=${TARGET}"
+          echo "date=${TARGET}" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$EXISTING" = "$TARGET" ]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "当天内容已存在，跳过生成。"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install test dependency
+        if: steps.target.outputs.needed == 'true'
         run: python -m pip install --upgrade pip pytest
 
       - name: Run generator unit tests
+        if: steps.target.outputs.needed == 'true'
         run: python -m pytest -q tests/test_generator.py
 
       - name: Resolve generation mode
+        if: steps.target.outputs.needed == 'true'
         env:
           INPUT_MODE: ${{ github.event.inputs.mode }}
         run: |
@@ -60,22 +87,22 @@ jobs:
           echo "GEN_MODE=$MODE" >> "$GITHUB_ENV"
 
       - name: Generate today's brief
+        if: steps.target.outputs.needed == 'true'
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL || 'https://api.openai.com/v1' }}
           LLM_MODEL: ${{ vars.LLM_MODEL || 'gpt-4o-mini' }}
-          INPUT_DATE: ${{ github.event.inputs.date }}
-        run: |
-          if [ -n "$INPUT_DATE" ]; then
-            python generator/generate_daily.py --date "$INPUT_DATE"
-          else
-            python generator/generate_daily.py
-          fi
+          TARGET_DATE: ${{ steps.target.outputs.date }}
+        run: python generator/generate_daily.py --date "$TARGET_DATE"
 
       - name: Validate generated data
+        if: steps.target.outputs.needed == 'true'
         run: python generator/validate_data.py docs/data.json --archive docs/archive.json
 
       - name: Commit generated content
+        if: steps.target.outputs.needed == 'true'
+        env:
+          TARGET_DATE: ${{ steps.target.outputs.date }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -84,6 +111,6 @@ jobs:
             echo "No content changes to commit."
             exit 0
           fi
-          git commit -m "chore(content): daily brief $(date -u +%F)"
+          git commit -m "chore(content): daily brief ${TARGET_DATE}"
           git pull --rebase origin main
           git push origin HEAD:main

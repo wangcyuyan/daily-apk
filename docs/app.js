@@ -19,6 +19,9 @@
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const TABS = ['today', 'archive', 'mine'];
   const APP_VERSION = '2.0.0';
+  const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+  let refreshBusy = false;
+  let renderedKey = '';
 
   const state = {
     data: null,
@@ -228,6 +231,47 @@
       archive = Core.normalizeEntries([...archive, state.data]);
     }
     state.archive = archive;
+  }
+
+  function currentContentKey() {
+    if (!state.data) return '';
+    return [
+      state.data.date,
+      state.data.generated_at || '',
+      state.data.source || '',
+      state.data.psychology ? state.data.psychology.title : '',
+      state.data.mao ? state.data.mao.title : '',
+      state.archive.length,
+    ].join('|');
+  }
+
+  function isEditing() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  }
+
+  // 实时更新：切回前台或定时轮询时重新拉取 data.json，内容有变化才重绘，输入中不打断
+  async function refreshContent(force = false) {
+    if (refreshBusy) return;
+    if (!force && document.hidden) return;
+    if (!force && isEditing()) return; // 正在输入（笔记/搜索）时先不打断，下一轮再刷新
+    refreshBusy = true;
+    try {
+      await loadContent();
+      const key = currentContentKey();
+      if (!key || key === renderedKey) return;
+      renderedKey = key;
+      renderToday();
+      renderArchive();
+      if (state.tab === 'mine') renderMine();
+      if (!force && state.data.date === Core.todayISO() && !state.dataOffline) {
+        toast('今日内容已更新');
+      }
+    } finally {
+      refreshBusy = false;
+    }
   }
 
   // ---------- 今日视图 ----------
@@ -1141,9 +1185,15 @@
     });
     window.addEventListener('online', () => {
       toast('网络已恢复，正在刷新内容…');
-      loadContent().then(() => { renderToday(); renderArchive(); if (state.tab === 'mine') renderMine(); });
+      refreshContent(true);
     });
     window.addEventListener('offline', () => toast('网络已断开，仍可阅读已缓存内容'));
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshContent();
+    });
+    window.setInterval(() => {
+      if (!document.hidden) refreshContent();
+    }, REFRESH_INTERVAL_MS);
   }
 
   // ---------- 启动 ----------
@@ -1160,6 +1210,7 @@
     renderArchive();
     renderMine();
     switchTab(state.tab);
+    renderedKey = currentContentKey();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

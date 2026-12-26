@@ -1,6 +1,6 @@
 // 每日一思 · Service Worker
 // 静态壳缓存优先；data.json / archive.json 网络优先、离线回退缓存（忽略时间戳查询串）
-const CACHE = 'daily-apk-v2';
+const CACHE = 'daily-apk-v3';
 const PRECACHE = [
   './',
   './index.html',

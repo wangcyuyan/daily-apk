@@ -41,7 +41,7 @@
 ```text
 ┌──────────────────────────┐      ┌──────────────────────────┐
 │ 生成端 (Python 标准库)    │      │ GitHub Actions (cron)     │
-│ generator/generate_daily │─────▶│ 每日 07:30 (北京时间) 运行 │
+│ generator/generate_daily │─────▶│ 每小时检查，缺当天内容就生成 │
 │  · 心理哲学 / 毛选        │      │ pytest + 数据校验 + commit │
 │  · LLM 实时 / 精选库回退  │      └────────────┬─────────────┘
 └──────────────────────────┘                   │ push
@@ -118,11 +118,12 @@ node --test tests/frontend/
 
 `.github/workflows/update-daily.yml` 已配置：
 
-- **定时**：每天 `23:30 UTC`，即北京时间 07:30，生成并提交当天内容。
+- **定时**：每小时第 5 分钟自动检查（`cron: "5 * * * *"`）；若 `docs/data.json` 的日期还不是北京时间的“今天”，就生成并提交当天内容，已存在则跳过。每天 00:05 之后几分钟内即可看到新内容；漏跑或延迟也会在下一小时自动补上。
 - **手动**：Actions → **Update daily content** → Run workflow，可选择：
   - `mode=auto`：有 `LLM_API_KEY` 就实时生成，没有则自动回退；
   - `mode=curated`：只用内置精选库；
   - `date`：可选补跑指定日期 `YYYY-MM-DD`。
+- **实时刷新**：页面打开时每 5 分钟、以及切回前台/网络恢复时自动拉取最新的 `data.json` 和 `archive.json`，内容有变化才重绘；正在输入笔记时不打断。
 - **测试前置**：每次生成前先跑 `pytest`，生成后再跑数据校验；校验失败不会覆盖线上旧数据。
 - **权限**：工作流自带 `contents: write`，使用仓库默认 `GITHUB_TOKEN` 提交，无需额外配置 PAT。
 - **可选 Secrets**：`LLM_API_KEY`；可选 Variables：`LLM_BASE_URL`、`LLM_MODEL`。
