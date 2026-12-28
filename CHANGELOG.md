@@ -2,6 +2,13 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [14.2.0] - 2026-12-28
+
+### 新增
+
+- **「安装到桌面」说明**：「我的」页新增折叠面板，分别给出 Android、iPhone / iPad、桌面 Chrome / Edge 的安装步骤。
+- 前端版本 14.1.0 → 14.2.0；Service Worker 版本 v91 → v92。
+
 ## [14.1.0] - 2026-12-28
 
 ### 新增
