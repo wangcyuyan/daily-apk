@@ -927,3 +927,10 @@ test('normalizeBackup carries lineHeight and speechRate settings (v12.4.0)', () 
   assert.equal(bad.ok, true);
   assert.equal(bad.data.settings, undefined);
 });
+
+test('calcLongestDoneStreak counts consecutive done days only for truthy dates (v14.3.0)', () => {
+  assert.equal(Core.calcLongestDoneStreak(null), 0);
+  assert.equal(Core.calcLongestDoneStreak({}), 0);
+  assert.equal(Core.calcLongestDoneStreak({ '2026-12-01': true, '2026-12-02': true, '2026-12-03': true, '2026-12-05': true, '2026-12-06': false, bad: true }), 3);
+  assert.equal(Core.calcLongestDoneStreak({ '2026-12-01': true, '2026-12-03': true }), 1);
+});

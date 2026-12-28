@@ -405,6 +405,22 @@
     return best;
   }
 
+  function calcLongestDoneStreak(doneMap) {
+    const source = doneMap && typeof doneMap === 'object' && !Array.isArray(doneMap) ? doneMap : {};
+    const dates = Object.keys(source)
+      .filter((date) => source[date] && validDate(date))
+      .sort();
+    let best = 0;
+    let run = 0;
+    let prev = '';
+    dates.forEach((date) => {
+      run = prev && addDays(prev, 1) === date ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = date;
+    });
+    return best;
+  }
+
   function weekProgress(readDates, today) {
     const day = validDate(today) ? today : todayISO();
     const set = new Set(Array.isArray(readDates) ? readDates : []);
@@ -1265,7 +1281,7 @@
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
     buildHeatmap, buildDayMarkdown, buildMarkdownExport, buildRoute, buildShareText, buildWeeklyMarkdown,
-    buildWeeklyReview, calcLongestStreak, entryNeighbors, escapeRegExp, filterEntries,
+    buildWeeklyReview, calcLongestStreak, calcLongestDoneStreak, entryNeighbors, escapeRegExp, filterEntries,
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, backupChecksum, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText, countTextChars, oldestUnread,
     weekProgress, weekGoalReached, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText, streakMilestone,
