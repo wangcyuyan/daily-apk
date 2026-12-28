@@ -2,6 +2,13 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [8.6.0] - 2026-12-28
+
+### 新增
+
+- **待读提醒**：今日页信息栏显示累计待读期数（仅有未读时出现），core 新增 `countUnread`。
+- 前端版本 8.5.0 → 8.6.0；Service Worker 版本 v36 → v37。
+
 ## [8.5.0] - 2026-12-28
 
 ### 新增

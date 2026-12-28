@@ -71,6 +71,13 @@
     return isoDate(parseISO(value)) === value;
   }
 
+  function countUnread(entries, readDates) {
+    const set = new Set(Array.isArray(readDates) ? readDates : []);
+    return (Array.isArray(entries) ? entries : [])
+      .filter((entry) => entry && validDate(entry.date))
+      .filter((entry) => !set.has(entry.date)).length;
+  }
+
   function normalizeCard(card, kind) {
     if (!card || typeof card !== 'object') return null;
     const title = String(card.title || '').trim();
@@ -1102,7 +1109,7 @@
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
-    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, totalFocusSeconds, normalizeReminder,
+    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, totalFocusSeconds, countUnread, normalizeReminder,
     normalizeExcerpts, addExcerpt, removeExcerpt, filterExcerpts, pickExcerpt,
     shiftMonth, buildCalendar, normalizeSkin,
   };

@@ -763,6 +763,14 @@ test('buildDayMarkdown renders both cards for one day (v7.7.0)', () => {
   assert.equal(Core.buildDayMarkdown({ date: 'bad' }), '');
 });
 
+test('countUnread counts archive entries without a read mark (v8.6.0)', () => {
+  const list = [entry('2026-12-28'), entry('2026-12-27'), entry('bad')];
+  assert.equal(Core.countUnread(list, ['2026-12-28']), 1);
+  assert.equal(Core.countUnread(list, []), 2);
+  assert.equal(Core.countUnread([], ['2026-12-28']), 0);
+  assert.equal(Core.countUnread(null, null), 0);
+});
+
 test('totalFocusSeconds sums valid focus records only (v8.5.0)', () => {
   assert.equal(Core.totalFocusSeconds({ '2026-12-28': 180, '2026-12-27': 90, bad: 50, '2026-12-26': 0, '2026-12-25': '60' }), 330);
   assert.equal(Core.totalFocusSeconds({}), 0);

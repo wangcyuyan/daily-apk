@@ -31,7 +31,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '8.5.0';
+  const APP_VERSION = '8.6.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -565,7 +565,8 @@
 
     $('#todayDate').textContent = `${Core.longDate(data.date)} · 今日`;
     $('#todaySub').textContent = `${Core.sourceLabel(data.source)}。读一点，想一下，用一次。`;
-    $('#todayMeta').textContent = `本周已读 ${progress.daysRead}/7 · 最长连续 ${progress.longest} 天 · 预计 ${Core.readingMinutes(data)} 分钟`;
+    const unread = Core.countUnread(state.archive, readDates);
+    $('#todayMeta').textContent = `本周已读 ${progress.daysRead}/7 · 最长连续 ${progress.longest} 天 · 预计 ${Core.readingMinutes(data)} 分钟${unread ? ` · 待读 ${unread} 期` : ''}`;
     $('#dataMeta').textContent = `本页数据：${sourceMeta(data)}。`;
     $('#streakNum').textContent = String(progress.streak);
 
