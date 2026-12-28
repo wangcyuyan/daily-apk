@@ -35,7 +35,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '10.2.0';
+  const APP_VERSION = '10.3.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -2111,6 +2111,7 @@
       done: state.done,
       settings: { theme: state.theme, font: state.font, skin: state.skin, fontFamily: state.fontFamily },
     };
+    payload.checksum = Core.backupChecksum(payload);
     try {
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
       downloadBlob(`daily-apk-backup-${Core.todayISO()}.json`, blob);

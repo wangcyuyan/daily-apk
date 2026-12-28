@@ -839,6 +839,26 @@ test('streakMilestone flags 7/30/100/365 only (v9.4.0)', () => {
   assert.equal(Core.streakMilestone(null), null);
 });
 
+test('backupChecksum round-trips and normalizeBackup rejects tampering (v10.3.0)', () => {
+  const payload = {
+    app: 'daily-apk', schema_version: 8,
+    readDates: ['2026-12-28'], favorites: {}, notes: { '2026-12-28': { date: '2026-12-28', text: '原文' } },
+    review: {}, goal: 3, searchHistory: [], focus: { '2026-12-28': 60 }, reminder: { enabled: false, time: '08:00' },
+    excerpts: [{ text: 'a', from: '', ts: '' }], done: { '2026-12-28': true },
+    settings: { theme: 'auto', font: 1, skin: 'paper', fontFamily: 'serif' },
+  };
+  payload.checksum = Core.backupChecksum(payload);
+  assert.equal(Core.normalizeBackup(payload).ok, true);
+  payload.notes['2026-12-28'].text = '被改了';
+  const res = Core.normalizeBackup(payload);
+  assert.equal(res.ok, false);
+  assert.match(res.error, /校验和不匹配/);
+  const legacy = JSON.parse(JSON.stringify(payload));
+  delete legacy.checksum;
+  legacy.notes['2026-12-28'].text = '原文';
+  assert.equal(Core.normalizeBackup(legacy).ok, true);
+});
+
 test('buildYearReport aggregates yearly stats and markdown (v10.0.0)', () => {
   const archive = [entry('2026-12-27'), entry('2026-12-28'), entry('2025-12-31')];
   const report = Core.buildYearReport({

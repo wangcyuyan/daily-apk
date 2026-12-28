@@ -512,9 +512,27 @@
     return { enabled: !!(src && src.enabled), time };
   }
 
+  function backupChecksum(payload) {
+    const data = payload || {};
+    const text = JSON.stringify([
+      data.readDates || [], data.favorites || {}, data.notes || {}, data.review || {},
+      data.goal, data.searchHistory || [], data.focus || {}, data.reminder || null,
+      data.excerpts || [], data.done || {}, data.settings || null,
+    ]);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i += 1) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return ('00000000' + h.toString(16)).slice(-8);
+  }
+
   function normalizeBackup(payload) {
     if (!payload || typeof payload !== 'object') return { ok: false, error: '备份文件不是有效的 JSON 对象' };
     if (payload.app !== 'daily-apk') return { ok: false, error: '不是每日一思的备份文件' };
+    if (payload.checksum != null && String(payload.checksum) !== backupChecksum(payload)) {
+      return { ok: false, error: '备份校验和不匹配，文件可能已损坏或被修改' };
+    }
     const skipped = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0, excerpts: 0, done: 0 };
     const readDates = [];
     const favorites = {};
@@ -1244,7 +1262,7 @@
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
     buildHeatmap, buildDayMarkdown, buildMarkdownExport, buildRoute, buildShareText, buildWeeklyMarkdown,
     buildWeeklyReview, calcLongestStreak, entryNeighbors, escapeRegExp, filterEntries,
-    getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
+    getAllTags, highlightSegments, mergeUserData, normalizeBackup, backupChecksum, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText, countTextChars, oldestUnread,
     weekProgress, weekGoalReached, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText, streakMilestone,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, buildYearReport, buildYearMarkdown, addSearchHistory, monthReadStats,
