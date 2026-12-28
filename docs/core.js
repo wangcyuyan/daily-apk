@@ -418,6 +418,12 @@
     };
   }
 
+  function weekGoalReached(progress, goal) {
+    const target = Number(goal);
+    const days = progress && Number(progress.daysRead);
+    return Number.isFinite(target) && target >= 1 && target <= 7 && Number.isFinite(days) && days >= target;
+  }
+
   function buildHeatmap(readDates, today, weeks = 8) {
     const day = validDate(today) ? today : todayISO();
     const set = new Set(Array.isArray(readDates) ? readDates : []);
@@ -1140,7 +1146,7 @@
     buildWeeklyReview, calcLongestStreak, entryNeighbors, escapeRegExp, filterEntries,
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText, countTextChars, oldestUnread,
-    weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText, streakMilestone,
+    weekProgress, weekGoalReached, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText, streakMilestone,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
     filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, totalFocusSeconds, countUnread, normalizeReminder,
     normalizeExcerpts, addExcerpt, removeExcerpt, filterExcerpts, pickExcerpt,

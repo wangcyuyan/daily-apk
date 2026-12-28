@@ -796,6 +796,16 @@ test('totalFocusSeconds sums valid focus records only (v8.5.0)', () => {
   assert.equal(Core.totalFocusSeconds(null), 0);
 });
 
+test('weekGoalReached checks weekly goal target (v9.6.0)', () => {
+  assert.equal(Core.weekGoalReached({ daysRead: 3 }, 3), true);
+  assert.equal(Core.weekGoalReached({ daysRead: 2 }, 3), false);
+  assert.equal(Core.weekGoalReached({ daysRead: 5 }, 3), true);
+  assert.equal(Core.weekGoalReached({ daysRead: 7 }, 7), true);
+  assert.equal(Core.weekGoalReached({ daysRead: 7 }, 8), false);
+  assert.equal(Core.weekGoalReached(null, 3), false);
+  assert.equal(Core.weekGoalReached({ daysRead: 3 }, 0), false);
+});
+
 test('oldestUnread finds earliest unread archive date (v9.5.0)', () => {
   const list = [entry('2026-12-28'), entry('2026-12-26'), entry('2026-12-27'), entry('bad'), null];
   assert.equal(Core.oldestUnread(list, ['2026-12-26']), '2026-12-27');

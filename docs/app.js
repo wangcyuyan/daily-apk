@@ -27,13 +27,14 @@
     fontFamily: 'dfh:fontFamily',
     lastRead: 'dfh:lastRead',
     milestones: 'dfh:milestones',
+    goalCelebrated: 'dfh:goalCelebrated',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '9.5.0';
+  const APP_VERSION = '9.6.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -74,6 +75,7 @@
     readerNavBase: '',
     lastRead: null,
     milestones: [],
+    goalCelebrated: '',
     reminder: { enabled: false, time: '08:00' },
     reminderLast: '',
     theme: 'light',
@@ -133,6 +135,7 @@
     state.excerpts = Core.normalizeExcerpts(storageGet(KEYS.excerpts, []));
     const milestones = storageGet(KEYS.milestones, []);
     state.milestones = Array.isArray(milestones) ? milestones.filter((n) => Number.isFinite(Number(n))).map(Number) : [];
+    state.goalCelebrated = String(storageGet(KEYS.goalCelebrated, '') || '');
 
     const savedTheme = storageGet(KEYS.theme, null);
     state.theme = ['auto', 'light', 'dark'].includes(savedTheme) ? savedTheme : 'auto';
@@ -754,9 +757,17 @@
       state.milestones.push(milestone);
       storageSet(KEYS.milestones, state.milestones);
       toast(`🎉 连续阅读 ${streak} 天，达成 ${milestone} 天里程碑！`);
-    } else {
-      toast(`已打卡，连续阅读 ${streak} 天`);
+      return;
     }
+    const week = Core.weekProgress(readDatesArray(), Core.todayISO());
+    const weekKey = Core.weekDates(Core.todayISO())[0] || '';
+    if (Core.weekGoalReached(week, state.goal) && state.goalCelebrated !== weekKey) {
+      state.goalCelebrated = weekKey;
+      storageSet(KEYS.goalCelebrated, weekKey);
+      toast(`🎯 本周目标达成：已读 ${week.daysRead} / 7 天！`);
+      return;
+    }
+    toast(`已打卡，连续阅读 ${streak} 天`);
   }
 
   // ---------- 语音朗读（v4.1.0） ----------
