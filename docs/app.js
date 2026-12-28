@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '13.9.0';
+  const APP_VERSION = '14.0.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -3171,6 +3171,16 @@
       const modalOpen = !$('#readerModal').hidden;
       if (e.key === 'Escape' && modalOpen) { closeReader(); return; }
       if (modalOpen) {
+        if (e.key === 'Tab') {
+          const focusables = Array.from($('#readerModal').querySelectorAll('button, [href], input, textarea, select, [tabindex]:not([tabindex=\"-1\"])'))
+            .filter((el) => !el.disabled && el.offsetParent !== null);
+          if (focusables.length) {
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          }
+        }
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           if (isEditing()) return;
           const neighbor = Core.entryNeighbors(state.archive, state.readerDate);
