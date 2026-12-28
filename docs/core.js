@@ -705,6 +705,17 @@
       .sort((a, b) => b.month.localeCompare(a.month));
   }
 
+  // ---------- 月份筛选（v5.6.0） ----------
+  function availableMonths(entries) {
+    const map = {};
+    (Array.isArray(entries) ? entries : []).forEach((entry) => {
+      if (!entry || !validDate(entry.date)) return;
+      const month = entry.date.slice(0, 7);
+      map[month] = (map[month] || 0) + 1;
+    });
+    return Object.keys(map).sort().reverse().map((month) => ({ month, count: map[month] }));
+  }
+
   // ---------- 我的：收藏 / 笔记本地搜索（v5.4.0） ----------
   function savedMatches(query, fields) {
     const parsed = parseQuery(query);
@@ -851,6 +862,6 @@
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
-    filterFavorites, filterNotes, clampRatio,
+    filterFavorites, filterNotes, clampRatio, availableMonths,
   };
 });

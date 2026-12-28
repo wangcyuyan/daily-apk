@@ -24,7 +24,7 @@
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '5.5.0';
+  const APP_VERSION = '5.6.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -49,6 +49,7 @@
     archiveLimit: 30,
     statusFilter: 'all',
     sort: 'new',
+    month: '',
     readerDate: null,
     readerReturnFocus: null,
     readerReturnRoute: '#today',
@@ -778,6 +779,8 @@
     const listEl = $('#archiveList');
     const allTags = Core.getAllTags(state.archive);
     if (state.tag !== '全部' && !allTags.some((item) => item.tag === state.tag)) state.tag = '全部';
+    const months = Core.availableMonths(state.archive);
+    if (state.month && !months.some((item) => item.month === state.month)) state.month = '';
 
     const readDates = readDatesArray();
     const unreadCount = state.archive.filter((entry) => !state.read.has(entry.date)).length;
@@ -813,18 +816,33 @@
       }));
     });
 
+    const monthsEl = $('#monthChips');
+    if (monthsEl) {
+      monthsEl.replaceChildren();
+      const allMonthsActive = !state.month;
+      monthsEl.appendChild(makeButton(`chip${allMonthsActive ? ' active' : ''}`, '全部月份', {
+        'data-month': 'all', 'aria-pressed': allMonthsActive ? 'true' : 'false',
+      }));
+      months.forEach(({ month, count }) => {
+        const active = state.month === month;
+        monthsEl.appendChild(makeButton(`chip${active ? ' active' : ''}`, `${month.slice(2)} ${count}`, {
+          'data-month': month, 'aria-pressed': active ? 'true' : 'false',
+        }));
+      });
+    }
+
     const readArchiveCount = state.archive.filter((entry) => state.read.has(entry.date)).length;
     $('#archiveSub').textContent = state.archive.length
       ? `已收录 ${state.archive.length} 期 · 你已读 ${readArchiveCount} 期。` + (state.archiveOffline ? '（离线缓存）' : '')
       : '把错过的那些天，找回来读。';
 
     const filtered = Core.searchEntries(state.archive, {
-      query: state.query, tag: state.tag, status: state.statusFilter, sort: state.sort,
+      query: state.query, tag: state.tag, status: state.statusFilter, sort: state.sort, month: state.month,
       readDates, favorites: state.favorites,
     });
     const countEl = $('#archiveCount');
     if (countEl) {
-      const filtering = state.query || state.tag !== '全部' || state.statusFilter !== 'all';
+      const filtering = state.query || state.tag !== '全部' || state.statusFilter !== 'all' || state.month;
       countEl.textContent = filtering
         ? `筛选出 ${filtered.length} 期` + (state.sort === 'old' ? '（由旧到新）' : '')
         : `共 ${filtered.length} 期` + (state.sort === 'old' ? '（由旧到新）' : '');
@@ -901,6 +919,7 @@
   function resetArchiveFilters() {
     state.tag = '全部';
     state.query = '';
+    state.month = '';
     state.statusFilter = 'all';
     state.sort = 'new';
     state.archiveLimit = 30;
@@ -1696,6 +1715,7 @@
           tag: state.tag === '全部' ? '' : state.tag,
           status: state.statusFilter,
           sort: state.sort,
+          month: state.month,
         },
       });
     }
@@ -1723,6 +1743,7 @@
       state.tag = route.params.tag || '全部';
       state.statusFilter = ['unread', 'fav'].includes(route.params.status) ? route.params.status : 'all';
       state.sort = route.params.sort === 'old' ? 'old' : 'new';
+      state.month = /^\d{4}-\d{2}$/.test(route.params.month || '') ? route.params.month : '';
       state.archiveLimit = 30;
       const input = $('#searchInput');
       if (input) input.value = state.query;
@@ -2034,6 +2055,13 @@
       }
       if (target.dataset.openReader) {
         openReader(target.dataset.openReader);
+        return;
+      }
+      if (target.dataset.month !== undefined) {
+        state.month = target.dataset.month === 'all' ? '' : target.dataset.month;
+        state.archiveLimit = 30;
+        renderArchive();
+        replaceRoute();
         return;
       }
       if (target.dataset.status) {

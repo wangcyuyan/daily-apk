@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [5.6.0] - 2026-12-28
+
+### 新增
+
+- 往期页新增月份筛选 chips（全部月份 + 各月期数），与关键词 / 标签 / 状态 / 排序组合生效，选中项写入 hash 路由（`#archive?month=YYYY-MM`），刷新后可恢复。
+- 核心 `availableMonths` 纯函数与单元测试。
+
+### 调整
+
+- 版本号 5.5.0 → 5.6.0；Service Worker 缓存名 v15 → v16。
+
 ## [5.5.0] - 2026-12-28
 
 ### 新增

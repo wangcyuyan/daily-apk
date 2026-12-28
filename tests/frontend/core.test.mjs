@@ -540,3 +540,11 @@ test('clampRatio normalizes reader progress', () => {
   assert.equal(Core.clampRatio(0.42), 0.42);
   assert.equal(Core.clampRatio(1.7), 1);
 });
+
+test('availableMonths lists months newest first with counts', () => {
+  const months = Core.availableMonths([
+    entry('2026-12-21'), entry('2026-12-20'), entry('2026-11-05'), { date: 'bad' },
+  ]);
+  assert.deepEqual(months, [{ month: '2026-12', count: 2 }, { month: '2026-11', count: 1 }]);
+  assert.deepEqual(Core.availableMonths([]), []);
+});
