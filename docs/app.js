@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '13.1.0';
+  const APP_VERSION = '13.2.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1560,9 +1560,10 @@
     const lastWeekRead = lastWeekDates.filter((d) => readSet.has(d)).length;
     const delta = review.daysRead - lastWeekRead;
     const trend = delta > 0 ? `比上周多读 ${delta} 天` : (delta < 0 ? `比上周少读 ${Math.abs(delta)} 天` : `与上周持平（${lastWeekRead} 天）`);
+    const weekDone = review.weekDates.filter((d) => Boolean(state.done[d])).length;
     summary.textContent = (review.daysRead
       ? `本周已读 ${review.daysRead} / 7 天。` + (review.topTags.length ? `读到最多的主题是「${review.topTags.map((t) => t.tag).join('」「')}」。` : '')
-      : '本周还没有打卡。读一页，给这周开个头。') + `上周 ${lastWeekRead} 天，${trend}。`;
+      : '本周还没有打卡。读一页，给这周开个头。') + `上周 ${lastWeekRead} 天，${trend}。` + (weekDone ? `本周完成「今日一用」${weekDone} 天。` : '');
     panel.appendChild(summary);
 
     if (review.topTags.length) {
