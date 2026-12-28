@@ -533,3 +533,10 @@ test('filterFavorites and filterNotes search saved items locally', () => {
   assert.equal(Core.filterNotes(notes, '心流 12-20').length, 1);
   assert.equal(Core.filterNotes(notes, '不存在').length, 0);
 });
+
+test('clampRatio normalizes reader progress', () => {
+  assert.equal(Core.clampRatio(-1), 0);
+  assert.equal(Core.clampRatio('abc'), 0);
+  assert.equal(Core.clampRatio(0.42), 0.42);
+  assert.equal(Core.clampRatio(1.7), 1);
+});

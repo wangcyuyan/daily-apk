@@ -728,6 +728,13 @@
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
 
+  // ---------- 阅读位置（v5.5.0） ----------
+  function clampRatio(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(1, n);
+  }
+
   // ---------- 成就徽章（v4.3.0） ----------
   function buildAchievements(input) {
     const data = input || {};
@@ -844,6 +851,6 @@
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
-    filterFavorites, filterNotes,
+    filterFavorites, filterNotes, clampRatio,
   };
 });

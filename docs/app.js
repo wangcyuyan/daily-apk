@@ -18,12 +18,13 @@
     review: 'dfh:review',
     goal: 'dfh:goal',
     history: 'dfh:searchHistory',
+    readerPos: 'dfh:readerPos',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '5.4.0';
+  const APP_VERSION = '5.5.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -33,6 +34,7 @@
   let weeklyReview = null;
   let monthlyReport = null;
   let speechBusy = false;
+  let readerPosTimer = null;
 
   const state = {
     data: null,
@@ -57,6 +59,7 @@
     review: {},
     goal: 3,
     searchHistory: [],
+    readerPositions: {},
     theme: 'light',
     font: 1,
     installPrompt: null,
@@ -92,6 +95,8 @@
     const goal = Number(storageGet(KEYS.goal, 3));
     state.goal = Number.isFinite(goal) && goal >= 1 && goal <= 7 ? Math.round(goal) : 3;
     state.searchHistory = Core.addSearchHistory(storageGet(KEYS.history, []), '', 8);
+    const positions = storageGet(KEYS.readerPos, {});
+    state.readerPositions = positions && typeof positions === 'object' && !Array.isArray(positions) ? positions : {};
 
     const savedTheme = storageGet(KEYS.theme, null);
     state.theme = ['auto', 'light', 'dark'].includes(savedTheme) ? savedTheme : 'auto';
@@ -950,6 +955,7 @@
     const opts = options || {};
     const entry = getEntry(date);
     if (!entry) { toast('暂时找不到这一期内容'); return; }
+    if (state.readerDate && state.readerDate !== date) saveReaderPosition();
     const wasOpen = Boolean(state.readerDate);
     if (!wasOpen) {
       state.readerReturnFocus = document.activeElement;
@@ -968,8 +974,12 @@
     const modal = $('#readerModal');
     modal.hidden = false;
     document.body.classList.add('modal-open');
-    modal.scrollTop = 0;
-    setReaderProgress(0);
+    const savedRatio = Core.clampRatio(state.readerPositions[date]);
+    requestAnimationFrame(() => {
+      const max = modal.scrollHeight - modal.clientHeight;
+      modal.scrollTop = max > 0 ? savedRatio * max : 0;
+      setReaderProgress(savedRatio);
+    });
     if (opts.pushRoute !== false) {
       try { history.pushState(null, '', `#read=${date}`); } catch (e) { /* ignore */ }
     } else if (wasOpen) {
@@ -1002,9 +1012,23 @@
     stopSpeech(true);
     const modal = $('#readerModal');
     if (!modal || modal.hidden) return;
+    saveReaderPosition();
     modal.hidden = true;
     document.body.classList.remove('modal-open');
     state.readerDate = null;
+  }
+
+  function saveReaderPosition() {
+    const modal = $('#readerModal');
+    if (!modal || modal.hidden || !state.readerDate) return;
+    const max = modal.scrollHeight - modal.clientHeight;
+    const ratio = Core.clampRatio(max > 0 ? modal.scrollTop / max : 0);
+    const next = Object.assign({}, state.readerPositions);
+    next[state.readerDate] = Math.round(ratio * 1000) / 1000;
+    const keys = Object.keys(next);
+    if (keys.length > 120) keys.slice(0, keys.length - 120).forEach((k) => delete next[k]);
+    state.readerPositions = next;
+    storageSet(KEYS.readerPos, state.readerPositions);
   }
 
   function closeReader() {
@@ -1916,6 +1940,8 @@
     if (readerScroll) readerScroll.addEventListener('scroll', () => {
       const max = readerScroll.scrollHeight - readerScroll.clientHeight;
       setReaderProgress(max > 0 ? readerScroll.scrollTop / max : 0);
+      window.clearTimeout(readerPosTimer);
+      readerPosTimer = window.setTimeout(saveReaderPosition, 300);
     });
 
     document.addEventListener('keydown', (e) => {
@@ -2120,7 +2146,7 @@
     });
     window.addEventListener('offline', () => toast('网络已断开，仍可阅读已缓存内容'));
     window.addEventListener('hashchange', applyRouteFromLocation);
-    window.addEventListener('beforeunload', flushNote);
+    window.addEventListener('beforeunload', () => { flushNote(); saveReaderPosition(); });
     if (window.matchMedia) {
       const mq = window.matchMedia('(prefers-color-scheme: dark)');
       const onMedia = () => { if (state.theme === 'auto') applyTheme(); };
