@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [6.0.0] - 2026-12-28
+
+### 新增
+
+- **备份 v4**：导出/导入的备份包新增专注记录（`focus`）与每日提醒设置（`reminder`），旧版备份（schema v2 / v3）继续兼容。
+- 核心新增 `normalizeReminder` 纯函数；`normalizeBackup` / `mergeUserData` 支持专注记录（按日取较大值，最多保留 180 天）与提醒设置。
+
+### 调整
+
+- 版本号 5.9.0 → 6.0.0；Service Worker 缓存名 v19 → v20。
+
 ## [5.9.0] - 2026-12-28
 
 ### 新增

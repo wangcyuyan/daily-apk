@@ -137,10 +137,11 @@
 | v5.7.0 | 每日提醒 | `reminderDue`；我的页设置每日提醒时间，Notification 当天到点只提醒一次 |
 | v5.8.0 | 专注计时 | `formatMMSS`；阅读弹层「专注 3 分钟」倒计时，结束/关闭自动停止 |
 | v5.9.0 | 专注记录 | `addFocusRecord`；专注秒数按日累计，「我的」统计显示今日专注分钟 |
+| v6.0.0 | 备份 v4 | `normalizeReminder`；导出/导入覆盖专注记录与每日提醒设置，旧备份兼容 |
 
 ```bash
 python -m pytest -q                       # 18 passed
-node --test tests/frontend/core.test.mjs  # 34 passed
+node --test tests/frontend/core.test.mjs  # 37 passed
 python generator/validate_data.py docs/data.json --archive docs/archive.json
 node --check docs/core.js docs/app.js docs/sw.js
 ```

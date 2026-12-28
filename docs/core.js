@@ -450,10 +450,16 @@
   }
 
   // ---------- 备份 / 导出 ----------
+  function normalizeReminder(value) {
+    const src = value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    const time = src && /^\d{2}:\d{2}$/.test(String(src.time || '')) ? String(src.time) : '08:00';
+    return { enabled: !!(src && src.enabled), time };
+  }
+
   function normalizeBackup(payload) {
     if (!payload || typeof payload !== 'object') return { ok: false, error: '备份文件不是有效的 JSON 对象' };
     if (payload.app !== 'daily-apk') return { ok: false, error: '不是每日一思的备份文件' };
-    const skipped = { reads: 0, favs: 0, notes: 0, review: 0 };
+    const skipped = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0 };
     const readDates = [];
     const favorites = {};
     const notes = {};
@@ -492,8 +498,16 @@
     const goalNum = Number(payload.goal);
     const goal = payload.goal != null && Number.isFinite(goalNum) && goalNum >= 1 && goalNum <= 7 ? Math.round(goalNum) : null;
     const searchHistory = addSearchHistory(payload.searchHistory, '', 8);
-    const data = { readDates, favorites, notes, review, searchHistory };
+    const focus = {};
+    const rawFocus = payload.focus && typeof payload.focus === 'object' && !Array.isArray(payload.focus) ? payload.focus : {};
+    Object.entries(rawFocus).forEach(([date, secs]) => {
+      const n = Math.round(Number(secs) || 0);
+      if (validDate(date) && n > 0) focus[date] = n;
+      else skipped.focus += 1;
+    });
+    const data = { readDates, favorites, notes, review, searchHistory, focus };
     if (goal != null) data.goal = goal;
+    if (payload.reminder && typeof payload.reminder === 'object' && !Array.isArray(payload.reminder)) data.reminder = normalizeReminder(payload.reminder);
     return { ok: true, data, skipped };
   }
 
@@ -504,8 +518,9 @@
     const favorites = Object.assign({}, cur.favorites || {});
     const notes = Object.assign({}, cur.notes || {});
     const review = Object.assign({}, cur.review || {});
-    const added = { reads: 0, favs: 0, notes: 0, review: 0 };
-    const updated = { notes: 0, review: 0 };
+    const focus = Object.assign({}, cur.focus || {});
+    const added = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0 };
+    const updated = { notes: 0, review: 0, focus: 0 };
     (Array.isArray(inc.readDates) ? inc.readDates : []).forEach((date) => {
       if (validDate(date) && !readSet.has(date)) { readSet.add(date); added.reads += 1; }
     });
@@ -531,6 +546,17 @@
       if (!prev) { review[rec.date] = rec; added.review += 1; return; }
       if ((Number(rec.reviews) || 0) > (Number(prev.reviews) || 0)) { review[rec.date] = rec; updated.review += 1; }
     });
+    Object.entries(inc.focus || {}).forEach(([date, secs]) => {
+      const n = Math.round(Number(secs) || 0);
+      if (!validDate(date) || n <= 0) return;
+      const prev = Math.round(Number(focus[date]) || 0);
+      if (n > prev) {
+        if (prev) updated.focus += 1; else added.focus += 1;
+        focus[date] = n;
+      }
+    });
+    const focusKeys = Object.keys(focus).sort();
+    if (focusKeys.length > 180) focusKeys.slice(0, focusKeys.length - 180).forEach((k) => delete focus[k]);
     const incGoal = Number(inc.goal);
     const curGoal = Number(cur.goal);
     let goal;
@@ -540,8 +566,9 @@
       ...(Array.isArray(cur.searchHistory) ? cur.searchHistory : []),
       ...(Array.isArray(inc.searchHistory) ? inc.searchHistory : []),
     ], '', 8);
-    const data = { readDates: Array.from(readSet).sort(), favorites, notes, review, searchHistory };
+    const data = { readDates: Array.from(readSet).sort(), favorites, notes, review, searchHistory, focus };
     if (goal != null) data.goal = goal;
+    if (inc.reminder && typeof inc.reminder === 'object' && !Array.isArray(inc.reminder)) data.reminder = normalizeReminder(inc.reminder);
     return {
       data,
       added,
@@ -886,6 +913,6 @@
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
-    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord,
+    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, normalizeReminder,
   };
 });

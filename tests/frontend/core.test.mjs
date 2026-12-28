@@ -274,7 +274,7 @@ test('normalizeBackup validates payload and reports skips', () => {
   assert.deepEqual(res.data.readDates, ['2026-12-21']);
   assert.deepEqual(Object.keys(res.data.favorites), ['2026-12-21:mao']);
   assert.deepEqual(Object.keys(res.data.notes), ['2026-12-21']);
-  assert.deepEqual(res.skipped, { reads: 1, favs: 1, notes: 1, review: 0 });
+  assert.deepEqual(res.skipped, { reads: 1, favs: 1, notes: 1, review: 0, focus: 0 });
 });
 
 test('mergeUserData unions reads and keeps the newest note/favorite', () => {
@@ -300,8 +300,8 @@ test('mergeUserData unions reads and keeps the newest note/favorite', () => {
   assert.equal(Object.keys(merged.data.favorites).length, 2);
   assert.equal(merged.data.notes['2026-12-20'].text, '新笔记');
   assert.equal(Object.keys(merged.data.notes).length, 2);
-  assert.deepEqual(merged.added, { reads: 1, favs: 1, notes: 1, review: 0 });
-  assert.deepEqual(merged.updated, { notes: 1, review: 0 });
+  assert.deepEqual(merged.added, { reads: 1, favs: 1, notes: 1, review: 0, focus: 0 });
+  assert.deepEqual(merged.updated, { notes: 1, review: 0, focus: 0 });
 });
 
 test('buildMarkdownExport and buildWeeklyMarkdown produce readable text', () => {
@@ -578,4 +578,27 @@ test('addFocusRecord accumulates seconds and ignores bad input', () => {
   const many = {};
   for (let i = 0; i < 200; i += 1) many[`2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`] = 60;
   assert.ok(Object.keys(Core.addFocusRecord(many, '2026-12-30', 30)).length <= 180);
+});
+
+test('backup v4 round-trips focus records and reminder settings', () => {
+  const parsed = Core.normalizeBackup({
+    app: 'daily-apk', schema_version: 4,
+    readDates: ['2026-12-28'], favorites: {}, notes: {}, review: {},
+    focus: { '2026-12-28': 180, 'bad': 20, '2026-12-27': 0 },
+    reminder: { enabled: true, time: '07:30' },
+  });
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.data.focus['2026-12-28'], 180);
+  assert.equal(parsed.skipped.focus, 2);
+  assert.deepEqual(parsed.data.reminder, { enabled: true, time: '07:30' });
+  const merged = Core.mergeUserData(
+    { readDates: [], favorites: {}, notes: {}, review: {}, focus: { '2026-12-28': 60 }, reminder: { enabled: false, time: '09:00' } },
+    parsed.data
+  );
+  assert.equal(merged.data.focus['2026-12-28'], 180);
+  assert.equal(merged.updated.focus, 1);
+  assert.equal(merged.added.focus, 0);
+  assert.equal(merged.data.reminder.enabled, true);
+  assert.deepEqual(Core.normalizeReminder({ enabled: 1, time: 'xx' }), { enabled: true, time: '08:00' });
+  assert.deepEqual(Core.normalizeReminder(null), { enabled: false, time: '08:00' });
 });

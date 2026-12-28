@@ -27,7 +27,7 @@
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '5.9.0';
+  const APP_VERSION = '6.0.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -109,8 +109,7 @@
     const positions = storageGet(KEYS.readerPos, {});
     state.readerPositions = positions && typeof positions === 'object' && !Array.isArray(positions) ? positions : {};
     const reminder = storageGet(KEYS.reminder, null);
-    const reminderTime = reminder && typeof reminder === 'object' && /^\d{2}:\d{2}$/.test(String(reminder.time || '')) ? reminder.time : '08:00';
-    state.reminder = { enabled: !!(reminder && reminder.enabled), time: reminderTime };
+    state.reminder = Core.normalizeReminder(reminder);
     state.reminderLast = String(storageGet(KEYS.reminderLast, '') || '');
     const focus = storageGet(KEYS.focus, {});
     state.focus = focus && typeof focus === 'object' && !Array.isArray(focus) ? focus : {};
@@ -1557,7 +1556,7 @@
   function exportBackup() {
     const payload = {
       app: 'daily-apk',
-      schema_version: 3,
+      schema_version: 4,
       version: APP_VERSION,
       exported_at: new Date().toISOString(),
       readDates: readDatesArray().sort(),
@@ -1566,6 +1565,8 @@
       review: state.review,
       goal: state.goal,
       searchHistory: state.searchHistory,
+      focus: state.focus,
+      reminder: state.reminder,
     };
     try {
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -1603,6 +1604,8 @@
         review: state.review,
         goal: state.goal,
         searchHistory: state.searchHistory,
+        focus: state.focus,
+        reminder: state.reminder,
       };
       const merged = Core.mergeUserData(current, parsed.data);
       state.read = new Set(merged.data.readDates);
@@ -1615,6 +1618,15 @@
       }
       state.searchHistory = merged.data.searchHistory || [];
       storageSet(KEYS.history, state.searchHistory);
+      if (merged.data.focus) {
+        state.focus = merged.data.focus;
+        storageSet(KEYS.focus, state.focus);
+      }
+      if (merged.data.reminder) {
+        state.reminder = merged.data.reminder;
+        storageSet(KEYS.reminder, state.reminder);
+        renderReminder();
+      }
       saveUserData();
       renderAll();
       refreshFavoriteButtons();
@@ -1625,7 +1637,9 @@
       if (merged.updated.notes) parts.push(`更新 ${merged.updated.notes} 篇笔记`);
       if (merged.added.review) parts.push(`${merged.added.review} 条复习记录`);
       if (merged.updated.review) parts.push(`更新 ${merged.updated.review} 条复习记录`);
-      const skipped = parsed.skipped.reads + parsed.skipped.favs + parsed.skipped.notes + (parsed.skipped.review || 0);
+      if (merged.added.focus) parts.push(`${merged.added.focus} 天专注记录`);
+      if (merged.updated.focus) parts.push(`更新 ${merged.updated.focus} 天专注记录`);
+      const skipped = parsed.skipped.reads + parsed.skipped.favs + parsed.skipped.notes + (parsed.skipped.review || 0) + (parsed.skipped.focus || 0);
       toast(`导入完成：${parts.length ? parts.join('、') : '没有新内容'}${skipped ? `（忽略 ${skipped} 条无效数据）` : ''}`);
     } catch (e) {
       toast('导入失败：' + (e.message || '文件格式不正确'));
