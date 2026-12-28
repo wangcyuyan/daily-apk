@@ -39,7 +39,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '11.4.0';
+  const APP_VERSION = '11.5.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1405,9 +1405,10 @@
     const readDates = readDatesArray();
     const today = Core.todayISO();
     let minutes = 0;
+    let readEntriesCount = 0;
     const readSet = new Set(readDates);
     state.archive.forEach((entry) => {
-      if (readSet.has(entry.date)) minutes += Core.readingMinutes(entry);
+      if (readSet.has(entry.date)) { minutes += Core.readingMinutes(entry); readEntriesCount += 1; }
     });
     const notesCount = Object.values(state.notes).filter((note) => note && Core.validDate(note.date) && String(note.text || '').trim()).length;
     const stats = [
@@ -1417,6 +1418,7 @@
       { label: '收藏卡片', value: Object.keys(state.favorites).length, unit: '条' },
       { label: '笔记', value: notesCount, unit: '篇' },
       { label: '阅读时长', value: minutes, unit: '分钟' },
+      { label: '平均每期', value: readEntriesCount ? Math.round(minutes / readEntriesCount) : 0, unit: '分钟' },
       { label: '今日专注', value: Math.round((state.focus[today] || 0) / 60), unit: '分钟' },
       { label: '累计专注', value: Math.round(Core.totalFocusSeconds(state.focus) / 60), unit: '分钟' },
     ];
