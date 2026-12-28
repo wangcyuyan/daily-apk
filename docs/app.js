@@ -21,7 +21,7 @@
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '4.2.0';
+  const APP_VERSION = '4.3.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -1166,6 +1166,7 @@
       notes: state.notes,
     }));
     renderGoal();
+    renderBadges();
     renderFavorites();
     renderNotes();
     const offline = $('#offlineInfo');
@@ -1197,6 +1198,37 @@
       targets.appendChild(makeButton(`goal-target${gp.target === n ? ' active' : ''}`, `${n} 天`, {
         'data-week-goal': n, 'aria-pressed': gp.target === n ? 'true' : 'false',
       }));
+    });
+  }
+
+  function renderBadges() {
+    const grid = $('#badgesGrid');
+    const count = $('#badgesCount');
+    if (!grid) return;
+    const badges = Core.buildAchievements({
+      readDates: readDatesArray(),
+      favorites: state.favorites,
+      notes: state.notes,
+      today: Core.todayISO(),
+    });
+    const earned = badges.filter((b) => b.earned).length;
+    if (count) count.textContent = `已点亮 ${earned} / ${badges.length}`;
+    grid.replaceChildren();
+    badges.forEach((b) => {
+      const card = node('div', `badge-card${b.earned ? ' earned' : ''}`);
+      card.setAttribute('aria-label', `${b.title}：${b.description}（${b.progress}/${b.target}）`);
+      card.appendChild(node('span', 'badge-icon', b.earned ? b.icon : '🔒'));
+      const body = node('div', 'badge-body');
+      body.appendChild(node('div', 'badge-title', b.title));
+      body.appendChild(node('div', 'badge-desc', b.description));
+      const bar = node('div', 'badge-progress');
+      const fill = node('i');
+      fill.style.width = `${Math.round((b.progress / b.target) * 100)}%`;
+      bar.appendChild(fill);
+      body.appendChild(bar);
+      body.appendChild(node('div', 'badge-num', `${b.progress} / ${b.target}`));
+      card.appendChild(body);
+      grid.appendChild(card);
     });
   }
 

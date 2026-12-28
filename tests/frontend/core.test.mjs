@@ -394,3 +394,25 @@ test('weekGoalProgress tracks weekly reading target', () => {
   const clamp = Core.weekGoalProgress([], '2026-12-23', 99);
   assert.equal(clamp.target, 7);
 });
+
+test('buildAchievements derives badges from reading activity', () => {
+  const readDates = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'];
+  const notes = {
+    '2026-12-21': { date: '2026-12-21', text: 'a' },
+    '2026-12-22': { date: '2026-12-22', text: 'b' },
+    '2026-12-23': { date: '2026-12-23', text: '' },
+  };
+  const favorites = { '2026-12-21:mao': {}, '2026-12-22:psychology': {} };
+  const badges = Core.buildAchievements({ readDates, favorites, notes, today: '2026-12-27' });
+  const map = Object.fromEntries(badges.map((b) => [b.id, b]));
+  assert.equal(badges.length, 12);
+  assert.equal(map['first-read'].earned, true);
+  assert.equal(map['streak-7'].earned, true);
+  assert.equal(map['full-week'].earned, true);
+  assert.equal(map['total-10'].earned, false);
+  assert.equal(map['total-10'].progress, 7);
+  assert.equal(map['note-3'].progress, 2);
+  assert.equal(map['favorite-5'].progress, 2);
+  assert.equal(map['streak-30'].earned, false);
+  assert.equal(Core.buildAchievements({}).length, 12);
+});

@@ -633,6 +633,41 @@
     };
   }
 
+  // ---------- 成就徽章（v4.3.0） ----------
+  function buildAchievements(input) {
+    const data = input || {};
+    const today = validDate(data.today) ? data.today : todayISO();
+    const reads = Array.isArray(data.readDates) ? data.readDates.filter(validDate) : [];
+    const favorites = data.favorites && typeof data.favorites === 'object' ? Object.keys(data.favorites).length : 0;
+    const notesObj = data.notes && typeof data.notes === 'object' ? data.notes : {};
+    const notes = Object.keys(notesObj).filter((k) => {
+      const n = notesObj[k];
+      return n && typeof n === 'object' && String(n.text || '').trim();
+    }).length;
+    const wp = weekProgress(reads, today);
+    const longest = calcLongestStreak(reads);
+    const defs = [
+      { id: 'first-read', icon: '🌱', title: '第一次翻开', description: '完成第一次阅读打卡', progress: reads.length, target: 1 },
+      { id: 'streak-3', icon: '🔥', title: '三日不断', description: '最长连续阅读 3 天', progress: longest, target: 3 },
+      { id: 'streak-7', icon: '🔥', title: '一周不落', description: '最长连续阅读 7 天', progress: longest, target: 7 },
+      { id: 'streak-30', icon: '🏔', title: '月度坚持', description: '最长连续阅读 30 天', progress: longest, target: 30 },
+      { id: 'total-10', icon: '📖', title: '十篇读完', description: '累计阅读打卡 10 天', progress: reads.length, target: 10 },
+      { id: 'total-30', icon: '📚', title: '三十篇读完', description: '累计阅读打卡 30 天', progress: reads.length, target: 30 },
+      { id: 'total-100', icon: '🏆', title: '百篇读者', description: '累计阅读打卡 100 天', progress: reads.length, target: 100 },
+      { id: 'favorite-5', icon: '⭐', title: '收藏入门', description: '收藏 5 条内容', progress: favorites, target: 5 },
+      { id: 'favorite-20', icon: '🌟', title: '收藏达人', description: '收藏 20 条内容', progress: favorites, target: 20 },
+      { id: 'note-3', icon: '✍️', title: '开始记录', description: '写下 3 篇笔记', progress: notes, target: 3 },
+      { id: 'note-10', icon: '📝', title: '思有所得', description: '写下 10 篇笔记', progress: notes, target: 10 },
+      { id: 'full-week', icon: '🗓', title: '周周满勤', description: '一周读满 7 天', progress: wp.daysRead, target: 7 },
+    ];
+    return defs.map((d) => ({
+      id: d.id, icon: d.icon, title: d.title, description: d.description,
+      earned: d.progress >= d.target,
+      progress: Math.min(d.progress, d.target),
+      target: d.target,
+    }));
+  }
+
   return {
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
@@ -641,6 +676,6 @@
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
-    weekGoalProgress,
+    weekGoalProgress, buildAchievements,
   };
 });

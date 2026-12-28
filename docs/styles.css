@@ -1008,3 +1008,15 @@ i.heat-cell.today { outline: 2px solid color-mix(in srgb, var(--accent) 55%, tra
 .goal-progress { height: 10px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 0.7rem; }
 .goal-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--gold)); border-radius: inherit; transition: width 0.25s ease; }
 .goal-text { font-size: 0.85rem; color: var(--ink-2); margin: 0.55rem 0 0; }
+
+/* v4.3.0 成就徽章 */
+.badges-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; margin-top: 0.2rem; }
+.badge-card { display: flex; gap: 0.55rem; align-items: flex-start; padding: 0.6rem; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-2); opacity: 0.72; }
+.badge-card.earned { opacity: 1; border-color: var(--accent); background: var(--accent-soft); }
+.badge-icon { font-size: 1.15rem; line-height: 1; }
+.badge-body { min-width: 0; flex: 1; }
+.badge-title { font-weight: 700; font-size: 0.82rem; }
+.badge-desc { font-size: 0.72rem; color: var(--muted); line-height: 1.4; margin: 0.1rem 0 0.3rem; }
+.badge-progress { height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.badge-progress i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.badge-num { font-size: 0.68rem; color: var(--muted); margin-top: 0.2rem; }
