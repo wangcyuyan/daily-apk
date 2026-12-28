@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '13.3.0';
+  const APP_VERSION = '13.4.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1804,9 +1804,16 @@
     const el = $('#lastBackupInfo');
     if (!el) return;
     const iso = storageGet(KEYS.lastBackup, '');
-    el.textContent = iso
-      ? `上次备份：${formatDateTime(iso)} · 建议定期导出，换设备时可一键导入`
-      : '还没导出过备份。建议定期导出，换设备时可一键导入。';
+    if (!iso) {
+      el.textContent = '还没导出过备份。建议定期导出，换设备时可一键导入。';
+      return;
+    }
+    let overdue = false;
+    try {
+      const ts = new Date(iso).getTime();
+      overdue = Number.isFinite(ts) && (Date.now() - ts) > 30 * 86400000;
+    } catch (e) { /* ignore */ }
+    el.textContent = `上次备份：${formatDateTime(iso)}${overdue ? '（已超过 30 天，建议再导出一次）' : ''} · 建议定期导出，换设备时可一键导入`;
   }
 
   function renderStorageUsage() {
