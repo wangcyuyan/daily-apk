@@ -32,7 +32,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '9.1.0';
+  const APP_VERSION = '9.2.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -2496,6 +2496,12 @@
       if (!state.readerDate) return;
       const ok = await copyText(shareUrlFor(state.readerDate));
       toast(ok ? '本期链接已复制' : '复制失败，请手动复制地址栏链接');
+    });
+    const readerMdBtn = $('#readerMdBtn');
+    if (readerMdBtn) readerMdBtn.addEventListener('click', async () => {
+      const entry = state.readerDate ? getEntry(state.readerDate) : null;
+      const ok = await copyText(entry ? Core.buildDayMarkdown(entry) : '');
+      toast(ok ? '本期 Markdown 已复制' : '复制失败，请手动选择文本');
     });
     const readerFocusBtn = $('#readerFocusBtn');
     if (readerFocusBtn) readerFocusBtn.addEventListener('click', toggleFocus);
