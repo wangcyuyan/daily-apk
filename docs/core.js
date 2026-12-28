@@ -1013,6 +1013,95 @@
     return lines.join('\n').trim() + '\n';
   }
 
+  // ---------- 年度回顾（v10.0.0） ----------
+  function buildYearReport(input, todayArg) {
+    const data = input || {};
+    const today = validDate(data.today) ? data.today : (validDate(todayArg) ? todayArg : todayISO());
+    const year = /^\d{4}$/.test(String(data.year || '')) ? String(data.year) : today.slice(0, 4);
+    const archive = Array.isArray(data.archive) ? data.archive : [];
+    const entries = archive
+      .filter((entry) => entry && validDate(entry.date) && entry.date.slice(0, 4) === year)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const readInYear = (Array.isArray(data.readDates) ? data.readDates : [])
+      .filter((d) => validDate(d) && d.slice(0, 4) === year)
+      .filter((d, i, arr) => arr.indexOf(d) === i)
+      .sort();
+    const readSet = new Set(readInYear);
+    const favorites = data.favorites && typeof data.favorites === 'object' ? data.favorites : {};
+    const notes = data.notes && typeof data.notes === 'object' ? data.notes : {};
+    const focus = data.focus && typeof data.focus === 'object' ? data.focus : {};
+    const done = data.done && typeof data.done === 'object' ? data.done : {};
+    const excerpts = Array.isArray(data.excerpts) ? data.excerpts : [];
+    const yearNotes = Object.values(notes)
+      .filter((note) => note && validDate(note.date) && note.date.slice(0, 4) === year && String(note.text || '').trim())
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const readEntries = entries.filter((entry) => readSet.has(entry.date));
+    let minutes = 0;
+    readEntries.forEach((entry) => { minutes += readingMinutes(entry); });
+    let focusSeconds = 0;
+    Object.entries(focus).forEach(([date, secs]) => {
+      if (validDate(date) && date.slice(0, 4) === year) focusSeconds += Math.max(0, Number(secs) || 0);
+    });
+    const months = [];
+    let longestStreak = 0;
+    for (let m = 1; m <= 12; m += 1) {
+      const key = `${year}-${pad2(m)}`;
+      const dates = readInYear.filter((d) => d.slice(0, 7) === key);
+      months.push({ month: key, readDays: dates.length });
+      longestStreak = Math.max(longestStreak, calcLongestStreak(dates));
+    }
+    const tags = getAllTags(entries);
+    return {
+      year,
+      yearStart: `${year}-01-01`,
+      yearEnd: `${year}-12-31`,
+      entries,
+      readDates: readInYear,
+      readDays: readInYear.length,
+      readEntries: readEntries.length,
+      totalEntries: entries.length,
+      longestStreak,
+      favoritesCount: Object.keys(favorites).filter((k) => {
+        const f = favorites[k];
+        return f && validDate(f.date) && f.date.slice(0, 4) === year;
+      }).length,
+      notes: yearNotes,
+      notesCount: yearNotes.length,
+      excerptsCount: excerpts.filter((e) => String(e.ts || '').slice(0, 4) === year).length,
+      doneCount: Object.keys(done).filter((d) => validDate(d) && d.slice(0, 4) === year && done[d]).length,
+      focusMinutes: Math.round(focusSeconds / 60),
+      tagCounts: tags,
+      topTags: tags.slice(0, 5),
+      months,
+      minutes,
+    };
+  }
+
+  function buildYearMarkdown(report) {
+    if (!report) return '';
+    const lines = [
+      `# 年度回顾（${report.year} 年）`,
+      '',
+      `已读 ${report.readDays} 天 · 读完 ${report.readEntries} / ${report.totalEntries} 期 · 收藏 ${report.favoritesCount} 条 · 笔记 ${report.notesCount} 篇 · 摘录 ${report.excerptsCount} 条 · 专注 ${report.focusMinutes} 分钟 · 实践 ${report.doneCount} 天`,
+      '',
+    ];
+    if (report.topTags && report.topTags.length) {
+      lines.push(`常读主题：${report.topTags.map((t) => `${t.tag} ×${t.count}`).join('、')}`, '');
+    }
+    const activeMonths = (report.months || []).filter((m) => m.readDays > 0);
+    if (activeMonths.length) {
+      lines.push(`每月打卡：${report.months.map((m) => `${Number(m.month.slice(5))} 月 ${m.readDays} 天`).join(' · ')}`, '');
+    }
+    if (report.entries && report.entries.length) {
+      lines.push('年度内容：', '');
+      report.entries.forEach((entry) => {
+        lines.push(`- ${shortDate(entry.date)} · ${entry.psychology.title} / ${entry.mao.title}`);
+      });
+      lines.push('');
+    }
+    return lines.join('\n').trim() + '\n';
+  }
+
   // ---------- 每日提醒（v5.7.0） ----------
   function reminderDue(config, lastDate, today, hhmm) {
     if (!config || !config.enabled) return false;
@@ -1158,7 +1247,7 @@
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText, countTextChars, oldestUnread,
     weekProgress, weekGoalReached, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText, streakMilestone,
-    weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
+    weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, buildYearReport, buildYearMarkdown, addSearchHistory, monthReadStats,
     filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, totalFocusSeconds, countUnread, normalizeReminder,
     normalizeExcerpts, addExcerpt, removeExcerpt, filterExcerpts, pickExcerpt,
     shiftMonth, buildCalendar, normalizeSkin, buildExcerptsMarkdown,

@@ -1221,3 +1221,28 @@ html[data-theme="dark"][data-skin="indigo"] {
 .today-excerpt-from { margin: 0; font-size: 0.82rem; color: var(--muted); }
 
 :root[data-font-family="sans"] { --serif: var(--sans); }
+
+.year-months {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 6px;
+  align-items: end;
+  height: 96px;
+  margin: 12px 0;
+}
+.year-month {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  gap: 4px;
+}
+.year-month i {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+.year-month-label { font-size: 0.68rem; color: var(--muted); }

@@ -839,6 +839,42 @@ test('streakMilestone flags 7/30/100/365 only (v9.4.0)', () => {
   assert.equal(Core.streakMilestone(null), null);
 });
 
+test('buildYearReport aggregates yearly stats and markdown (v10.0.0)', () => {
+  const archive = [entry('2026-12-27'), entry('2026-12-28'), entry('2025-12-31')];
+  const report = Core.buildYearReport({
+    year: '2026',
+    today: '2026-12-28',
+    archive,
+    readDates: ['2026-12-27', '2026-12-28', '2025-12-31', 'bad'],
+    favorites: {
+      '2026-12-27:psychology': { date: '2026-12-27', kind: 'psychology', title: '心流' },
+      '2025-12-31:psychology': { date: '2025-12-31', kind: 'psychology', title: '旧' },
+    },
+    notes: {
+      '2026-12-27': { date: '2026-12-27', text: '今天有收获' },
+      '2025-12-31': { date: '2025-12-31', text: '去年的' },
+    },
+    focus: { '2026-12-28': 120, '2025-12-31': 600 },
+    done: { '2026-12-28': true, '2025-12-31': true },
+    excerpts: [{ text: '知行合一', ts: '2026-12-20' }, { text: '旧摘录', ts: '2025-01-01' }],
+  });
+  assert.equal(report.year, '2026');
+  assert.equal(report.totalEntries, 2);
+  assert.equal(report.readDays, 2);
+  assert.equal(report.readEntries, 2);
+  assert.equal(report.longestStreak, 2);
+  assert.equal(report.favoritesCount, 1);
+  assert.equal(report.notesCount, 1);
+  assert.equal(report.excerptsCount, 1);
+  assert.equal(report.doneCount, 1);
+  assert.equal(report.focusMinutes, 2);
+  assert.equal(report.months[11].readDays, 2);
+  const md = Core.buildYearMarkdown(report);
+  assert.match(md, /^# 年度回顾（2026 年）/);
+  assert.match(md, /已读 2 天/);
+  assert.match(md, /12 月 2 天/);
+});
+
 test('buildExcerptsMarkdown renders excerpts with metadata (v9.3.0)', () => {
   const md = Core.buildExcerptsMarkdown([
     { text: '知行合一', from: '传习录', ts: '2026-12-28T08:00:00.000Z' },

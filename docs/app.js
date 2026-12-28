@@ -35,7 +35,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '9.9.0';
+  const APP_VERSION = '10.0.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -45,6 +45,7 @@
   let searchTimer = null;
   let weeklyReview = null;
   let monthlyReport = null;
+  let yearlyReport = null;
   let speechBusy = false;
   let readerPosTimer = null;
 
@@ -1522,6 +1523,51 @@
     panel.appendChild(extra);
   }
 
+  function renderYearly() {
+    const panel = $('#yearlyPanel');
+    if (!panel) return;
+    const report = Core.buildYearReport({
+      archive: state.archive,
+      readDates: readDatesArray(),
+      favorites: state.favorites,
+      notes: state.notes,
+      focus: state.focus,
+      done: state.done,
+      excerpts: state.excerpts,
+      today: Core.todayISO(),
+    });
+    yearlyReport = report;
+    panel.replaceChildren();
+    const head = node('div', 'panel-head');
+    head.appendChild(node('h2', null, '年度回顾'));
+    const tools = node('div', 'panel-tools');
+    tools.appendChild(node('span', 'panel-count', `${report.year} 年`));
+    tools.appendChild(makeButton('link-btn', '复制', { 'data-action': 'copy-yearly', 'aria-label': '复制年度回顾 Markdown' }));
+    head.appendChild(tools);
+    panel.appendChild(head);
+    const summary = node('p', 'weekly-summary');
+    summary.textContent = report.readDays
+      ? `${report.year} 年已读 ${report.readDays} 天，读完 ${report.readEntries} / ${report.totalEntries} 期，收藏 ${report.favoritesCount} 条，笔记 ${report.notesCount} 篇，专注 ${report.focusMinutes} 分钟。`
+      : `${report.year} 年还没有打卡。新的年度，从第一页开始。`;
+    panel.appendChild(summary);
+    const bars = node('div', 'year-months');
+    report.months.forEach((m) => {
+      const col = node('div', 'year-month');
+      const bar = node('i');
+      bar.style.height = `${m.readDays > 0 ? Math.max(8, Math.round((m.readDays / 31) * 100)) : 0}%`;
+      col.appendChild(bar);
+      col.appendChild(node('span', 'year-month-label', `${Number(m.month.slice(5))}月`));
+      col.title = `${m.month}：${m.readDays} 天`;
+      bars.appendChild(col);
+    });
+    panel.appendChild(bars);
+    if (report.topTags.length) {
+      const chips = node('div', 'archive-tags');
+      report.topTags.forEach(({ tag, count }) => chips.appendChild(node('span', 'mini-tag', `${tag} ×${count}`)));
+      panel.appendChild(chips);
+    }
+  }
+
   function renderMine() {
     renderStats();
     renderHeatmap();
@@ -1536,6 +1582,7 @@
     renderGoal();
     renderBadges();
     renderMonthly();
+    renderYearly();
     renderFavorites();
     renderNotes();
     renderExcerpts();
@@ -2804,6 +2851,12 @@
         if (!monthlyReport) return;
         const ok = await copyText(Core.buildMonthlyMarkdown(monthlyReport));
         toast(ok ? '本月回顾已复制（Markdown）' : '复制失败');
+        return;
+      }
+      if (action === 'copy-yearly') {
+        if (!yearlyReport) return;
+        const ok = await copyText(Core.buildYearMarkdown(yearlyReport));
+        toast(ok ? '年度回顾已复制（Markdown）' : '复制失败');
         return;
       }
       if (action === 'clear-history') {

@@ -2,6 +2,14 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [10.0.0] - 2026-12-28
+
+### 新增
+
+- **年度回顾**：「我的」页新增年度回顾面板，汇总全年阅读天数、读完期数、收藏、笔记、摘录、专注分钟与实践天数，并展示 12 个月打卡柱状图与常读主题。
+- 年度回顾支持一键复制 Markdown（`buildYearReport` / `buildYearMarkdown`）。
+- 前端版本 9.9.0 → 10.0.0；Service Worker 版本 v49 → v50。
+
 ## [9.9.0] - 2026-12-28
 
 ### 新增
