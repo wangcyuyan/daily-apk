@@ -1,0 +1,128 @@
+# 每日一思 · 迭代记录（101 项）
+
+> 版本：v3.1.0 ｜ 日期：2026-12-28
+> 每一项都对应当前仓库中的真实改动，并经过单元测试 / 数据校验 / 无头浏览器冒烟验证。
+
+## 一、核心纯函数（1–17）
+
+1. 筛选逻辑重构：多关键词 AND 匹配 + `#标签` 语法（`filterEntries` / `parseQuery`）
+2. 新增全文检索 `searchEntries`（关键词 / 标签 / 已读状态 / 收藏状态 / 月份 / 排序）
+3. 新增搜索命中高亮 `highlightSegments` + `escapeRegExp`（防注入）
+4. 新增阅读时长估算 `readingMinutes` + `readingLabel`
+5. 新增最长连续阅读 `calcLongestStreak`
+6. 新增本周进度聚合 `weekProgress`（已读天数 / 今日是否已读 / 最长连续）
+7. 新增阅读热力图 `buildHeatmap`（8 周 56 格）
+8. 新增上一篇 / 下一篇 `entryNeighbors`
+9. 新增随机一期 `pickRandomEntry`
+10. 新增路由解析 `parseRoute` / `buildRoute`（hash 路由）
+11. 新增备份规范化 `normalizeBackup`（容错、跳过非法项）
+12. 新增备份合并 `mergeUserData`（去重合并、统计新增）
+13. 新增 Markdown 导出 `buildMarkdownExport`
+14. 新增周记 Markdown `buildWeeklyMarkdown`
+15. 分享文案支持可选链接 `buildShareText(entry, kind, url)`
+16. 新增长文本截断 `truncateText`
+17. 核心测试 9 → 21 项，覆盖全部新增函数
+
+## 二、页面与交互（18–75）
+
+18. 版本号 3.1.0 展示在“我的”页
+19. 欢迎卡首次使用引导，关闭后记住（`dfh:welcome`）
+20. 今日英雄区新增本周进度 meta（第 x/7 天 · 预计阅读 m 分钟）
+21. 卡片新增阅读时长徽标
+22. 卡片新增“洞察”块（`insight`）
+23. 卡片标题旁新增收藏星标按钮（含无障碍标签）
+24. 卡片复制按钮升级：默认复制完整文案 + 链接
+25. 新增分享长图按钮（保留 Canvas 1080 分享卡）
+26. 今日页新增“随机一期”按钮
+27. 今日页新增“立即检查更新”按钮
+28. Toast 支持更长停留 + 可选“撤销”操作按钮
+29. 打卡 / 取消打卡支持撤销
+30. 收藏 / 取消收藏支持撤销
+31. 笔记删除支持撤销
+32. 今日笔记改为 300ms 防抖自动保存
+33. 笔记状态显示“正在保存…”→“已保存 HH:MM”
+34. 笔记支持 Ctrl/Cmd+Enter 立即保存
+35. 笔记在失焦与页面卸载前自动落盘
+36. 新增“清空今日笔记”按钮（带撤销）
+37. 搜索框新增“清除”按钮
+38. 归档页新增状态筛选：全部 / 未读 / 已收藏
+39. 归档页新增排序切换：最新在前 ↓ / 最旧在前 ↑
+40. 归档列表新增搜索结果计数
+41. 归档列表新增按月分组标题
+42. 归档列表搜索关键词高亮 `<mark class="hl">`
+43. 归档及阅读弹层卡片同步高亮
+44. 搜索输入 150ms 防抖 + URL 同步
+45. 搜索框回车立即执行
+46. 重置筛选同时重置状态与排序
+47. 阅读弹层新增顶部阅读进度条（随滚动填充）
+48. 阅读弹层新增上一期 / 下一期按钮
+49. 阅读弹层新增位置指示“第 x / N 期”
+50. 阅读弹层支持键盘 ← / → 翻篇
+51. 阅读弹层支持 Esc 关闭
+52. 阅读弹层支持点击遮罩关闭
+53. 阅读弹层新增 A- / A+ 字号调整
+54. 阅读弹层新增“复制链接”按钮（`#read=YYYY-MM-DD`）
+55. 阅读弹层关闭后焦点归还、路由还原
+56. 浏览器前进 / 后退与 hash 路由联动（`#today` / `#archive` / `#mine` / `#read=`）
+57. 分享链接可直接打开指定日期阅读
+58. App 内跳转（切页 / 翻篇）不再产生多余历史记录
+59. 快捷键：`/` 聚焦搜索、`t` / `a` / `m` 切换页签
+60. 路由变化时同步更新 `aria-current` 与页面标题
+61. “我的”页统计卡 3 → 6 项（连续阅读、最长连续、已读天数、收藏、笔记、累计阅读分钟）
+62. 统计卡新增本周进度条（`week-progress`）
+63. 新增 8 周阅读热力图（含图例与 tooltip）
+64. 新增“复制周记”按钮（Markdown）
+65. 收藏列表新增每项“分享图”按钮
+66. 笔记列表新增每项删除（带撤销）
+67. 新增 Markdown 手账导出
+68. 备份导入：2MB 上限 + 结构校验 + 跳过非法项并提示
+69. 备份导入：合并去重，显示新增 / 更新数量
+70. 清除本地数据改为快照撤销（不再只靠 confirm）
+71. 离线信息更精确：缓存期数 + 最后更新时间
+72. 无数据 / 加载失败空态（重试按钮）
+73. 网络离线横幅 + 在线恢复提示
+74. 主题切换按钮同步文案（深色 / 浅色）
+75. 首次访问 `#read=日期` 直达阅读器
+
+## 三、PWA 与页面基础（76–91）
+
+76. Service Worker 升级 v4：数据请求 4s 超时 + 离线回退
+77. SW 安装失败容忍（`allSettled`），单个资源失败不阻断更新
+78. SW 静态资源缓存优先 + 后台刷新
+79. SW 导航请求网络优先 + 离线回退 `index.html`
+80. SW 客户端消息 `SKIP_WAITING`（新版本即时切换）
+81. SW 缓存版本 v3 → v4，自动清理旧缓存
+82. manifest 名称 / 描述更新为“每日一思 · 心理哲学与毛选”
+83. manifest 增加 `display_override` / `prefer_related_applications`
+84. manifest 增加“今日两页”快捷方式
+85. `index.html` 增加 `theme-color`（浅色 / 深色）与 `color-scheme`
+86. `index.html` 增加 Open Graph / Twitter 卡片 meta
+87. `index.html` 增加 JSON-LD `WebApplication` 结构化数据
+88. 新增 `robots.txt`
+89. 新增 `sitemap.xml`
+90. 页面标题 / 描述 / 关键词优化（SEO）
+91. 无障碍增强：`aria-live` 播报、`sr-only`、按钮 `aria-label`、焦点管理
+
+## 四、CI 与内容生成（92–101）
+
+92. CI 运行 Python 全量测试（11 项）
+93. CI 运行前端逻辑测试（21 项）
+94. CI 增加 JS 语法检查（core / app / sw）
+95. CI 增加 manifest JSON 校验
+96. 每日工作流增加日期格式校验
+97. 每日工作流测试阶段改为全量 pytest + 前端测试
+98. 每日工作流推送前 fetch + rebase，冲突时以新生成数据为准
+99. 每日工作流推送失败自动重试 3 次
+100. 生成器支持 `--version` / `--dry-run` / `--stdout`（日志走 stderr，stdout 纯 JSON）
+101. 生成器与校验器加固：心理池 14 → 22 条、归档日期必须升序且 ≤400 天、测试 8 → 11 项
+
+## 验证方式
+
+```bash
+python -m pytest -q                       # 11 passed
+node --test tests/frontend/core.test.mjs  # 21 passed
+python generator/validate_data.py docs/data.json --archive docs/archive.json
+node --check docs/core.js docs/app.js docs/sw.js
+```
+
+无头浏览器冒烟：加载首页后两张今日卡片正常渲染、无未捕获 JS 错误。

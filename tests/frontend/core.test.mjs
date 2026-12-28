@@ -158,3 +158,178 @@ test('sourceLabel covers all sources', () => {
   assert.equal(Core.sourceLabel('mixed'), '部分实时 · 部分精选');
   assert.equal(Core.sourceLabel('offline'), '本地精选库');
 });
+
+test('parseQuery splits words and #tags', () => {
+  assert.deepEqual(Core.parseQuery('  #决策 心流  损失 '), {
+    raw: '#决策 心流  损失', text: '心流 损失', words: ['心流', '损失'], tags: ['决策'],
+  });
+  assert.deepEqual(Core.parseQuery(''), { raw: '', text: '', words: [], tags: [] });
+});
+
+test('filterEntries supports multi-word AND and #tag tokens', () => {
+  const entries = [
+    entry('2026-12-20', { psyTitle: '损失厌恶', psyTags: ['心理', '决策'] }),
+    entry('2026-12-21', { psyTitle: '心流', psyTags: ['心理', '成长'] }),
+  ];
+  assert.deepEqual(Core.filterEntries(entries, '损失 决策', '').map((e) => e.date), ['2026-12-20']);
+  assert.deepEqual(Core.filterEntries(entries, '损失 学习', '').map((e) => e.date), []);
+  assert.deepEqual(Core.filterEntries(entries, '#决策', '').map((e) => e.date), ['2026-12-20']);
+  assert.deepEqual(Core.filterEntries(entries, '#决策 损失', '').map((e) => e.date), ['2026-12-20']);
+});
+
+test('highlightSegments marks matched terms and stays safe', () => {
+  const segs = Core.highlightSegments('今天的心流与决策', '心流 #决策');
+  assert.deepEqual(segs.filter((s) => s.hit).map((s) => s.text), ['心流', '决策']);
+  assert.equal(segs.map((s) => s.text).join(''), '今天的心流与决策');
+  assert.deepEqual(Core.highlightSegments('a(b)', '(b)'), [
+    { text: 'a', hit: false }, { text: '(b)', hit: true },
+  ]);
+  assert.deepEqual(Core.highlightSegments('原文', ''), [{ text: '原文', hit: false }]);
+});
+
+test('searchEntries applies month, status, favorites and sort', () => {
+  const entries = [
+    entry('2026-11-30', { psyTitle: '旧月' }),
+    entry('2026-12-20', { psyTitle: '损失厌恶', psyTags: ['心理', '决策'] }),
+    entry('2026-12-21', { psyTitle: '心流' }),
+  ];
+  assert.deepEqual(Core.searchEntries(entries, { month: '2026-12' }).map((e) => e.date), ['2026-12-21', '2026-12-20']);
+  assert.deepEqual(Core.searchEntries(entries, { month: '2026-12', sort: 'old' }).map((e) => e.date), ['2026-12-20', '2026-12-21']);
+  assert.deepEqual(Core.searchEntries(entries, { readDates: ['2026-12-20'], status: 'unread' }).map((e) => e.date), ['2026-12-21', '2026-11-30']);
+  assert.deepEqual(
+    Core.searchEntries(entries, { favorites: { '2026-12-21:mao': { date: '2026-12-21', kind: 'mao' } }, status: 'fav' }).map((e) => e.date),
+    ['2026-12-21']
+  );
+  assert.equal(Core.searchEntries(entries, { query: '损失', tag: '决策' }).length, 1);
+});
+
+test('reading time, truncation and streaks', () => {
+  const e = entry('2026-12-21');
+  assert.ok(Core.readingMinutes(e) >= 1);
+  assert.match(Core.readingLabel(e), /^约 \d+ 分钟$/);
+  assert.equal(Core.truncateText('一二三四五六', 4), '一二三…');
+  assert.equal(Core.truncateText('短', 4), '短');
+  assert.equal(Core.calcLongestStreak(['2026-12-18', '2026-12-19', '2026-12-21', '2026-12-22', '2026-12-23']), 3);
+  assert.equal(Core.calcLongestStreak([]), 0);
+  assert.equal(Core.calcLongestStreak(['bad', '2026-12-21', '2026-12-21']), 1);
+});
+
+test('weekProgress and buildHeatmap', () => {
+  const progress = Core.weekProgress(['2026-12-21', '2026-12-22', '2026-12-28'], '2026-12-24');
+  assert.equal(progress.daysRead, 2);
+  assert.equal(progress.longest, 2);
+  const heat = Core.buildHeatmap(['2026-12-21'], '2026-12-24', 2);
+  assert.equal(heat.weeks, 2);
+  assert.equal(heat.columns.length, 2);
+  assert.equal(heat.columns[0][0].date, '2026-12-14');
+  assert.equal(heat.end, '2026-12-27');
+  const cells = heat.columns.flat();
+  assert.equal(cells.find((c) => c.date === '2026-12-21').read, true);
+  assert.equal(cells.find((c) => c.date === '2026-12-25').future, true);
+});
+
+test('entryNeighbors and pickRandomEntry', () => {
+  const entries = [entry('2026-12-21'), entry('2026-12-19'), entry('2026-12-20')];
+  assert.deepEqual(Core.entryNeighbors(entries, '2026-12-20'), { prev: '2026-12-19', next: '2026-12-21', index: 2, total: 3 });
+  assert.deepEqual(Core.entryNeighbors(entries, '2026-12-19'), { prev: null, next: '2026-12-20', index: 1, total: 3 });
+  assert.equal(Core.entryNeighbors(entries, '2026-12-25').prev, null);
+  assert.equal(Core.pickRandomEntry([], null), null);
+  assert.equal(Core.pickRandomEntry(entries, '2026-12-20', () => 0).date, '2026-12-21');
+  assert.equal(Core.pickRandomEntry(entries, null, () => 0.99).date, '2026-12-20');
+  assert.equal(Core.pickRandomEntry([entry('2026-12-21')], '2026-12-21', () => 0).date, '2026-12-21');
+});
+
+test('parseRoute and buildRoute round-trip', () => {
+  assert.deepEqual(Core.parseRoute(''), { name: 'today', params: {} });
+  assert.deepEqual(Core.parseRoute('#archive'), { name: 'archive', params: {} });
+  assert.deepEqual(Core.parseRoute('#archive?q=%E5%BF%83%E6%B5%81&tag=%E5%86%B3%E7%AD%96&status=unread&sort=old'), {
+    name: 'archive', params: { q: '心流', tag: '决策', status: 'unread', sort: 'old' },
+  });
+  assert.deepEqual(Core.parseRoute('#mine'), { name: 'mine', params: {} });
+  assert.deepEqual(Core.parseRoute('#read=2026-12-21'), { name: 'read', date: '2026-12-21', params: {} });
+  assert.equal(Core.buildRoute({ name: 'today' }), '#today');
+  assert.equal(Core.buildRoute({ name: 'archive', params: { q: '心流', tag: '决策', status: 'unread', month: '2026-12', sort: 'old' } }), '#archive?q=%E5%BF%83%E6%B5%81&tag=%E5%86%B3%E7%AD%96&status=unread&month=2026-12&sort=old');
+  assert.equal(Core.buildRoute({ name: 'archive', params: { tag: '全部' } }), '#archive');
+  assert.equal(Core.buildRoute({ name: 'mine' }), '#mine');
+  assert.equal(Core.buildRoute({ name: 'read', date: '2026-12-21' }), '#read=2026-12-21');
+  assert.equal(Core.buildRoute({ name: 'read', date: 'bad' }), '#today');
+});
+
+test('normalizeBackup validates payload and reports skips', () => {
+  assert.deepEqual(Core.normalizeBackup(null), { ok: false, error: '备份文件不是有效的 JSON 对象' });
+  assert.deepEqual(Core.normalizeBackup({ app: 'other' }), { ok: false, error: '不是每日一思的备份文件' });
+  const res = Core.normalizeBackup({
+    app: 'daily-apk',
+    readDates: ['2026-12-21', 'bad', '2026-12-21'],
+    favorites: {
+      ok: { date: '2026-12-21', kind: 'mao', title: '实事求是', savedAt: '2026-12-21T08:00:00' },
+      bad: { date: 'x', kind: 'mao', title: 't' },
+    },
+    notes: {
+      '2026-12-21': { date: '2026-12-21', text: '笔记', updatedAt: '2026-12-21T09:00:00' },
+      bad: { date: '2026-12-21', text: '' },
+    },
+  });
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.data.readDates, ['2026-12-21']);
+  assert.deepEqual(Object.keys(res.data.favorites), ['2026-12-21:mao']);
+  assert.deepEqual(Object.keys(res.data.notes), ['2026-12-21']);
+  assert.deepEqual(res.skipped, { reads: 1, favs: 1, notes: 1 });
+});
+
+test('mergeUserData unions reads and keeps the newest note/favorite', () => {
+  const current = {
+    readDates: ['2026-12-20'],
+    favorites: { '2026-12-20:mao': { date: '2026-12-20', kind: 'mao', title: '旧', savedAt: '2026-12-20T08:00:00' } },
+    notes: { '2026-12-20': { date: '2026-12-20', text: '旧笔记', updatedAt: '2026-12-20T08:00:00' } },
+  };
+  const incoming = {
+    readDates: ['2026-12-20', '2026-12-21'],
+    favorites: {
+      '2026-12-20:mao': { date: '2026-12-20', kind: 'mao', title: '新', savedAt: '2026-12-21T08:00:00' },
+      '2026-12-21:psychology': { date: '2026-12-21', kind: 'psychology', title: '心流', savedAt: '2026-12-21T08:00:00' },
+    },
+    notes: {
+      '2026-12-20': { date: '2026-12-20', text: '新笔记', updatedAt: '2026-12-21T08:00:00' },
+      '2026-12-21': { date: '2026-12-21', text: '今天的', updatedAt: '2026-12-21T08:00:00' },
+    },
+  };
+  const merged = Core.mergeUserData(current, incoming);
+  assert.deepEqual(merged.data.readDates, ['2026-12-20', '2026-12-21']);
+  assert.equal(merged.data.favorites['2026-12-20:mao'].title, '新');
+  assert.equal(Object.keys(merged.data.favorites).length, 2);
+  assert.equal(merged.data.notes['2026-12-20'].text, '新笔记');
+  assert.equal(Object.keys(merged.data.notes).length, 2);
+  assert.deepEqual(merged.added, { reads: 1, favs: 1, notes: 1 });
+  assert.deepEqual(merged.updated, { notes: 1 });
+});
+
+test('buildMarkdownExport and buildWeeklyMarkdown produce readable text', () => {
+  const md = Core.buildMarkdownExport({
+    readDates: ['2026-12-21', '2026-12-20'],
+    favorites: { '2026-12-21:mao': { date: '2026-12-21', kind: 'mao', title: '实事求是', savedAt: '2026-12-21T08:00:00' } },
+    notes: { '2026-12-21': { date: '2026-12-21', text: '今天有收获' } },
+  }, [entry('2026-12-21')]);
+  assert.match(md, /阅读手账/);
+  assert.match(md, /已读天数：2 天 · 最长连续：2 天/);
+  assert.match(md, /### 2026-12-21 · 毛选精选 · 实事求是/);
+  assert.match(md, /今天有收获/);
+  const weekly = Core.buildWeeklyMarkdown({
+    weekStart: '2026-12-21', weekEnd: '2026-12-27', daysRead: 2, favoritesCount: 1,
+    topTags: [{ tag: '心理', count: 2 }],
+    entries: [entry('2026-12-21')],
+    notes: [{ date: '2026-12-21', text: '笔记' }],
+  });
+  assert.match(weekly, /本周回顾/);
+  assert.match(weekly, /已读 2 \/ 7 天 · 收藏 1 条 · 笔记 1 篇/);
+  assert.match(weekly, /常读主题：心理 ×2/);
+  assert.match(weekly, /> 12\.21：笔记/);
+  assert.equal(Core.buildWeeklyMarkdown(null), '');
+});
+
+test('buildShareText appends an optional URL line', () => {
+  const withUrl = Core.buildShareText(entry('2026-12-21'), 'mao', 'https://example.com/#read=2026-12-21');
+  assert.match(withUrl, /阅读本期：https:\/\/example\.com\/#read=2026-12-21/);
+  const without = Core.buildShareText(entry('2026-12-21'), 'mao');
+  assert.doesNotMatch(without, /阅读本期/);
+});

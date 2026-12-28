@@ -67,6 +67,14 @@ ARCHIVE = os.path.join(HERE, "..", "docs", "archive.json")
 HISTORY = os.path.join(HERE, "history.json")
 AVOID_DAYS = 45
 TIMEOUT = 8
+GENERATOR_VERSION = "3.1.0"
+BEIJING_TZ = datetime.timezone(datetime.timedelta(hours=8))
+_LOG_TO_STDERR = False
+
+
+def log(message):
+    """--stdout 模式下日志走 stderr，保证 stdout 是纯 JSON。"""
+    print(message, file=sys.stderr if _LOG_TO_STDERR else sys.stdout)
 
 # "live" = B 模式（实时生成 + 真实文库轮换）；"curated" = A 模式（仅精选库）
 MODE = os.environ.get("GEN_MODE", "live")
@@ -124,6 +132,30 @@ PSYCHOLOGY_POOL = [
     {"title": "社会认同（Social Proof）", "content": "在不确定的情境下，人倾向于模仿他人的行为来判断什么是正确的。",
      "plain": "大白话：两家店，一家排队一家空，你大概率进排队的——'这么多人选，总没错'。这招被用在销量展示、好评刷屏上。好处是省力，坏处是容易盲从。用它的反面提醒自己：大家都在做的，未必对，可能只是大家都在从众。",
      "source": "社会心理学 · 西奥迪尼"},
+    {"title": "沉没成本（Sunk Cost）", "content": "已经付出且无法收回的时间、金钱或精力，会影响人继续投入的决定，哪怕继续下去并不划算。",
+     "plain": "大白话：电影看了一半很难看，你舍不得票钱硬撑到散场；项目明知道没戏，却因为'都投这么多了'继续加钱。真正该问的不是'我已经花了多少'，而是'如果现在从头选，我还会选它吗'。过去的付出已经收不回来，别让它们绑架你的下一步。",
+     "source": "行为经济学 · 阿克斯 / 布鲁默"},
+    {"title": "确认偏误（Confirmation Bias）", "content": "人更愿意寻找、相信那些能印证自己已有看法的信息，而忽略或贬低相反的证据。",
+     "plain": "大白话：你一旦认定了某个观点，刷到的每条内容都像在替你作证——算法也乐意喂你想看的。想少被骗一点，就故意去找找反方怎么说，问自己一句：什么样的事实会让我改变主意？如果这句话答不上来，那就不是判断，只是立场。",
+     "source": "认知心理学 · 沃森"},
+    {"title": "规划谬误（Planning Fallacy）", "content": "人做计划时往往过于乐观，低估任务所需的时间、成本和可能遇到的风险。",
+     "plain": "大白话：明明半小时的活，你写计划时觉得十分钟就能搞定，结果拖到一晚上。不是你不努力，是人天生看低估意外。给计划留个'缓冲区'：把估计时间乘上 1.5，再写下最可能出岔子的三个地方，按时完成会比你想的轻松。",
+     "source": "心理学 · 卡尼曼 / 特沃斯基"},
+    {"title": "皮格马利翁效应（Pygmalion Effect）", "content": "他人的期待会影响一个人的表现：被寄予高期望的人，常常真的表现得更好。",
+     "plain": "大白话：老师觉得某个学生'有潜力'，就会多给他机会、多鼓励，学生因此更自信、更用功，最后成绩真的上去了。反过来，被当成'差生'的孩子也容易越掉越低。你对自己和身边人的那句期待，可能正在悄悄塑造结果。",
+     "source": "教育心理学 · 罗森塔尔 / 雅各布森"},
+    {"title": "旁观者效应（Bystander Effect）", "content": "在场旁观的人越多，每个人出手帮助的可能性反而越低，因为责任感被分散了。",
+     "plain": "大白话：街上有人摔倒，一个人会去扶，围了二十个人却个个在等别人先动。不是人心变冷，是大家都在想'总有人会管'。所以真遇到事要喊得具体：'穿蓝衣服的那位，请帮我打一下 120'——把责任落到一个人身上，比喊'谁来帮帮我'管用得多。",
+     "source": "社会心理学 · 达利 / 拉塔内"},
+    {"title": "从众效应（Conformity）", "content": "为了融入群体或避免显得异类，人会跟随多数人的意见，哪怕自己心里并不认同。",
+     "plain": "大白话：会议室里一群人点头说好，你心里觉得不对，嘴上也跟着'嗯，可以'——事后才发现大家都觉得不对。经典的阿希实验早就说明：压力之下，人会怀疑自己的眼睛。下次想说'我和大家不一样'时，停三秒，也许还有别人在等你先说。",
+     "source": "社会心理学 · 阿希"},
+    {"title": "延迟满足（Delayed Gratification）", "content": "为得到更长远的收益，主动放弃眼前可得的较小满足的能力。",
+     "plain": "大白话：现在刷手机很爽，作业留到明早很慌；现在多背二十个词很闷，考试那天很稳。延迟满足不是让你吃苦，而是给重要的事排个队：先把十分钟的小事做完，再奖励自己刷一会儿——你会发现，能等的人通常拿到的更多。",
+     "source": "发展心理学 · 米歇尔"},
+    {"title": "框架效应（Framing Effect）", "content": "同一件事用不同方式描述，会让人得出完全不同的判断：'成功率九成'听起来比'失败率一成'更让人放心。",
+     "plain": "大白话：同一个手术，'活下来的有九成'听起来能干，'死掉的有十分之一'听起来可怕。数字没变，变的是说话的角度。商家、新闻、甚至你自己都在用框架。做决定时把同一件事正着说一遍、反着说一遍，答案往往就藏在这两句之间。",
+     "source": "行为经济学 · 卡尼曼 / 特沃斯基"},
 ]
 
 # 内置真实毛选段落库：全部为真实原文 + 已核实出处 + 手写大白话。
@@ -369,7 +401,7 @@ def save_history(history, date_str, psy_title, mao_title, mao_key="", path=None)
     try:
         _atomic_write_json(path or HISTORY, history)
     except OSError as e:
-        print(f"[历史] 写入失败（不影响今日内容）：{e}")
+            print(f"[历史] 写入失败（不影响今日内容）：{e}", file=sys.stderr)
 
 
 def pick(pool, date_str, avoid=None):
@@ -762,13 +794,21 @@ def _load_archive_entries(path):
     return valid[-365:]
 
 
+def beijing_today():
+    """按北京时间（UTC+8）取日期，避免服务器时区导致“今天”错位。"""
+    return datetime.datetime.now(BEIJING_TZ).date()
+
+
 def generate(date_str=None, mode=None, *, output=None, archive_path=None,
-             history_path=None, offline=False, now=None, date_obj=None):
+             history_path=None, offline=False, now=None, date_obj=None,
+             dry_run=False, stdout_mode=False):
+    global _LOG_TO_STDERR
+    _LOG_TO_STDERR = bool(stdout_mode)
     """生成当天数据并写入 data.json、archive.json、history.json。
 
     所有路径/日期/模式均可注入，便于在 CI 与单测中确定性运行。
     """
-    today = date_obj or datetime.date.today()
+    today = date_obj or beijing_today()
     date_str = date_str or today.isoformat()
     try:
         datetime.date.fromisoformat(date_str)
@@ -781,26 +821,26 @@ def generate(date_str=None, mode=None, *, output=None, archive_path=None,
     archive_file = archive_path or ARCHIVE
     history_file = history_path or HISTORY
     now = now or datetime.datetime.now().replace(microsecond=0)
-    print(f"[模式] MODE={mode}  日期={date_str}")
+    log(f"[模式] MODE={mode}  日期={date_str}")
 
     # —— 历史账本：算出近 45 天用过的标题，两条栏目都拿来避重 ——
     history = load_history(history_file)
     avoid_psy, avoid_mao, avoid_mao_keys = recent_titles(history, date_str)
-    print(f"[避重] 近{AVOID_DAYS}天已用 心理{len(avoid_psy)}条 / 毛选{len(avoid_mao)}条"
-          f"（原文指纹{len(avoid_mao_keys)}条）")
+    log(f"[避重] 近{AVOID_DAYS}天已用 心理{len(avoid_psy)}条 / 毛选{len(avoid_mao)}条"
+        f"（原文指纹{len(avoid_mao_keys)}条）")
 
     # —— 心理哲学 ——
     if mode == "curated":
         psychology, psy_src = pick(PSYCHOLOGY_POOL, date_str, avoid_psy), "offline"
-        print(f"[心理哲学] 精选库 -> {psychology['title']}")
+        log(f"[心理哲学] 精选库 -> {psychology['title']}")
     else:
         psychology, psy_src = gen_psychology(date_str, avoid_psy)
-        print(f"[心理哲学] {'LLM实时' if psy_src=='online' else '回退精选库'} -> {psychology['title']}")
+        log(f"[心理哲学] {'LLM实时' if psy_src=='online' else '回退精选库'} -> {psychology['title']}")
 
     # —— 毛选（真实文库轮换；LLM 只写大白话）——
     if mode == "curated":
         mao, mao_src = pick(MAO_POOL, date_str, avoid_mao), "offline"
-        print(f"[毛选] 精选库 -> {mao['title']}")
+        log(f"[毛选] 精选库 -> {mao['title']}")
     else:
         real = fetch_real_mao(date_str, avoid_mao_keys)
         if real:
@@ -808,16 +848,16 @@ def generate(date_str=None, mode=None, *, output=None, archive_path=None,
             if plain:
                 mao = {**real, "plain": plain["plain"], "insight": plain.get("insight", "")}
                 mao_src = "online"
-                print(f"[毛选] 真实文库+LLM大白话 -> {real['excerpt'][:18]}…")
+                log(f"[毛选] 真实文库+LLM大白话 -> {real['excerpt'][:18]}…")
             else:
                 # 抓到真实原文但 LLM 没出大白话：回退内置库同种子条目，保证有准确大白话
                 mao = pick(MAO_POOL, date_str, avoid_mao)
                 mao_src = "offline"  # 大白话回退内置，按离线解读展示
-                print(f"[毛选] 真实文库取到原文，大白话回退内置 -> {mao['title']}")
+                log(f"[毛选] 真实文库取到原文，大白话回退内置 -> {mao['title']}")
         else:
             mao = pick(MAO_POOL, date_str, avoid_mao)
             mao_src = "offline"
-            print(f"[毛选] 抓取失败，回退真实段落库 -> {mao['title']}")
+            log(f"[毛选] 抓取失败，回退真实段落库 -> {mao['title']}")
 
     online_count = sum(src == "online" for src in (psy_src, mao_src))
     overall = "online" if online_count == 2 else ("mixed" if online_count == 1 else "offline")
@@ -859,25 +899,38 @@ def generate(date_str=None, mode=None, *, output=None, archive_path=None,
     if archive_errors:
         raise ValueError("归档未通过校验，未覆盖旧数据：\n  - " + "\n  - ".join(archive_errors))
 
+    if stdout_mode:
+        json.dump(payload, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+        return payload
+    if dry_run:
+        log(f"[dry-run] 未写入任何文件：{date_str} | {psychology.get('title')} / "
+            f"{mao.get('title')} | source={overall} | archive={len(entries)} 天")
+        return payload
+
     _atomic_write_json(output_path, payload)
     _atomic_write_json(archive_file, archive_obj)
     save_history(history, date_str, psychology.get("title", ""), mao.get("title", ""),
                  mao_fingerprint(mao.get("excerpt", "")), path=history_file)
-    print(f"写入 {output_path}（source={overall}）；归档 {len(entries)} 天。")
+    log(f"写入 {output_path}（source={overall}）；归档 {len(entries)} 天。")
     return payload
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="每日一思内容生成器")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {GENERATOR_VERSION}")
     parser.add_argument("--date", help="指定日期 YYYY-MM-DD（默认今天）")
     parser.add_argument("--mode", choices=("live", "curated"), help="生成模式（默认取 GEN_MODE 或 live）")
     parser.add_argument("--offline", action="store_true", help="仅用内置精选库（等价 --mode curated）")
     parser.add_argument("--output", help="data.json 输出路径")
     parser.add_argument("--archive", help="archive.json 输出路径")
     parser.add_argument("--history", help="history.json 路径")
+    parser.add_argument("--dry-run", action="store_true", help="预演：校验并打印摘要，不写入任何文件")
+    parser.add_argument("--stdout", action="store_true", help="把生成的 JSON 打印到标准输出，不写入文件")
     args = parser.parse_args(argv)
     generate(args.date, args.mode, output=args.output, archive_path=args.archive,
-             history_path=args.history, offline=args.offline)
+             history_path=args.history, offline=args.offline,
+             dry_run=args.dry_run, stdout_mode=args.stdout)
     return 0
 
 

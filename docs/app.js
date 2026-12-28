@@ -1,4 +1,4 @@
-/* 每日一思 · 前端应用（无第三方依赖，所有远端文本均用 textContent 渲染） */
+/* 每日一思 · 前端应用 v3（无第三方依赖，所有远端文本均用 textContent 渲染） */
 (function () {
   'use strict';
 
@@ -14,14 +14,19 @@
     archive: 'dfh:archive',
     theme: 'dfh:theme',
     font: 'dfh:font',
+    welcome: 'dfh:welcome',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '2.0.0';
+  const APP_VERSION = '3.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+  const NOTE_MAX = 2000;
   let refreshBusy = false;
   let renderedKey = '';
+  let toastTimer = null;
+  let searchTimer = null;
+  let weeklyReview = null;
 
   const state = {
     data: null,
@@ -33,8 +38,12 @@
     tag: '全部',
     query: '',
     archiveLimit: 30,
+    statusFilter: 'all',
+    sort: 'new',
     readerDate: null,
     readerReturnFocus: null,
+    readerReturnRoute: '#today',
+    pendingReaderDate: null,
     read: new Set(),
     favorites: {},
     notes: {},
@@ -83,7 +92,22 @@
     storageSet(KEYS.notes, state.notes);
   }
 
-  function readDatesArray() { return Array.from(state.read); }
+  function readDatesArray() { return Array.from(state.read).sort(); }
+
+  function snapshotUserData() {
+    return {
+      read: readDatesArray(),
+      favorites: JSON.parse(JSON.stringify(state.favorites)),
+      notes: JSON.parse(JSON.stringify(state.notes)),
+    };
+  }
+
+  function restoreUserData(snap) {
+    state.read = new Set(snap.read || []);
+    state.favorites = snap.favorites || {};
+    state.notes = snap.notes || {};
+    saveUserData();
+  }
 
   // ---------- 外观 ----------
   function applyTheme() {
@@ -92,7 +116,12 @@
     if (btn) {
       btn.textContent = state.theme === 'dark' ? '☀' : '☾';
       btn.title = state.theme === 'dark' ? '切换到浅色' : '切换到深色';
+      btn.setAttribute('aria-pressed', state.theme === 'dark' ? 'true' : 'false');
     }
+    const btn2 = $('#themeBtn2');
+    if (btn2) btn2.textContent = state.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题';
+    const meta = $('#metaTheme');
+    if (meta) meta.setAttribute('content', state.theme === 'dark' ? '#14181b' : '#f5f1e8');
   }
 
   function toggleTheme() {
@@ -125,14 +154,39 @@
     return n;
   }
 
-  let toastTimer = null;
-  function toast(message) {
+  function makeButton(className, text, attrs) {
+    const btn = node('button', className, text);
+    btn.type = 'button';
+    if (attrs) Object.entries(attrs).forEach(([k, v]) => btn.setAttribute(k, String(v)));
+    return btn;
+  }
+
+  function announce(message) {
+    const el = $('#srAnnounce');
+    if (!el) return;
+    el.textContent = '';
+    window.setTimeout(() => { el.textContent = message; }, 30);
+  }
+
+  function toast(message, options) {
     const el = $('#toast');
     if (!el) return;
-    el.textContent = message;
+    const opts = options || {};
+    el.replaceChildren();
+    el.appendChild(node('span', 'toast-text', message));
+    if (opts.actionLabel && typeof opts.onAction === 'function') {
+      const btn = makeButton('toast-action', opts.actionLabel);
+      btn.addEventListener('click', () => {
+        el.classList.remove('show');
+        clearTimeout(toastTimer);
+        opts.onAction();
+      });
+      el.appendChild(btn);
+    }
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    toastTimer = window.setTimeout(() => el.classList.remove('show'), opts.duration || 3000);
+    announce(message);
   }
 
   function getEntry(date) {
@@ -163,10 +217,39 @@
     } catch (e) { return false; }
   }
 
-  function escapeHTML(value) {
-    return String(value == null ? '' : value)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function formatTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  }
+
+  function shareUrlFor(date) {
+    return `${location.origin}${location.pathname}#read=${date}`;
+  }
+
+  function appendHighlighted(parent, tag, className, text, query) {
+    const el = node(tag, className || null);
+    const source = String(text == null ? '' : text);
+    if (!query) {
+      el.textContent = source;
+    } else {
+      Core.highlightSegments(source, query).forEach((seg) => {
+        if (seg.hit) el.appendChild(node('mark', 'hl', seg.text));
+        else el.appendChild(document.createTextNode(seg.text));
+      });
+    }
+    parent.appendChild(el);
+    return el;
   }
 
   // ---------- 数据加载 ----------
@@ -183,106 +266,90 @@
   }
 
   async function loadContent() {
-    const [dataResult, archiveResult] = await Promise.allSettled([
-      fetchJSON('data.json'),
-      fetchJSON('archive.json'),
-    ]);
-
-    // 今日数据：网络优先，失败回退 localStorage 最近一次成功副本
-    state.dataOffline = false;
-    state.dataError = '';
-    if (dataResult.status === 'fulfilled') {
-      const data = Core.normalizeEntry(dataResult.value);
-      if (data) {
-        state.data = data;
-        storageSet(KEYS.lastData, data);
-      } else {
-        state.dataError = '数据格式不正确';
-      }
-    } else {
-      state.dataError = (dataResult.reason && dataResult.reason.message) || '网络不可用';
-    }
-    if (!state.data) {
-      const cached = Core.normalizeEntry(storageGet(KEYS.lastData, null));
-      if (cached) {
-        state.data = cached;
-        state.dataOffline = true;
-        state.dataError = '';
-      }
-    }
-
-    // 往期归档：网络优先，失败回退缓存；没有缓存就用今日一条兜底
-    state.archiveOffline = false;
+    const [dataRes, archiveRes] = await Promise.allSettled([fetchJSON('data.json'), fetchJSON('archive.json')]);
+    let data = null;
     let archive = [];
-    if (archiveResult.status === 'fulfilled') {
-      const raw = archiveResult.value;
-      archive = Core.normalizeEntries(raw && raw.entries);
+    let dataOffline = false;
+    let archiveOffline = false;
+    let dataError = '';
+
+    if (dataRes.status === 'fulfilled') {
+      data = Core.normalizeEntry(dataRes.value);
+      if (!data) { dataError = '每日数据格式不正确'; dataRes.status = 'rejected'; }
     }
-    if (archive.length) {
-      storageSet(KEYS.archive, archive);
-    } else {
-      const cachedArchive = Core.normalizeEntries(storageGet(KEYS.archive, []));
-      if (cachedArchive.length) {
-        state.archiveOffline = true;
-        archive = cachedArchive;
+    if (!data) {
+      dataOffline = true;
+      if (dataRes.status === 'rejected' && dataRes.reason) {
+        dataError = dataRes.reason.message || String(dataRes.reason);
       }
+      data = Core.normalizeEntry(storageGet(KEYS.lastData, null));
+      if (!data) dataError = dataError || '暂无缓存内容';
     }
-    if (state.data && !archive.some((entry) => entry.date === state.data.date)) {
-      archive = Core.normalizeEntries([...archive, state.data]);
+
+    if (archiveRes.status === 'fulfilled') {
+      const payload = archiveRes.value;
+      archive = Core.normalizeEntries(payload && Array.isArray(payload.entries) ? payload.entries : []);
     }
-    state.archive = archive;
+    if (archiveRes.status === 'rejected' || !archive.length) {
+      const cached = Core.normalizeEntries(storageGet(KEYS.archive, []));
+      if (cached.length) { archive = cached; archiveOffline = true; }
+      else if (archiveRes.status === 'rejected') archiveOffline = true;
+    }
+
+    state.data = data;
+    state.archive = Core.normalizeEntries([...archive, ...(data ? [data] : [])]);
+    state.dataOffline = dataOffline;
+    state.archiveOffline = archiveOffline;
+    state.dataError = data ? '' : dataError;
+
+    if (data && !dataOffline) storageSet(KEYS.lastData, data);
+    if (state.archive.length && !archiveOffline) storageSet(KEYS.archive, state.archive);
   }
 
   function currentContentKey() {
     if (!state.data) return '';
-    return [
-      state.data.date,
-      state.data.generated_at || '',
-      state.data.source || '',
-      state.data.psychology ? state.data.psychology.title : '',
-      state.data.mao ? state.data.mao.title : '',
-      state.archive.length,
-    ].join('|');
+    return `${state.data.date}@${state.data.generated_at}`;
   }
 
   function isEditing() {
     const el = document.activeElement;
     if (!el) return false;
-    const tag = el.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    if (el.id === 'todayNote') return true;
+    return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable;
   }
 
-  // 实时更新：切回前台或定时轮询时重新拉取 data.json，内容有变化才重绘，输入中不打断
-  async function refreshContent(force = false) {
-    if (refreshBusy) return;
-    if (!force && document.hidden) return;
-    if (!force && isEditing()) return; // 正在输入（笔记/搜索）时先不打断，下一轮再刷新
+  async function refreshContent(force) {
+    if (refreshBusy || document.hidden || isEditing()) return false;
     refreshBusy = true;
     try {
       await loadContent();
       const key = currentContentKey();
-      if (!key || key === renderedKey) return;
-      renderedKey = key;
-      renderToday();
-      renderArchive();
-      if (state.tab === 'mine') renderMine();
-      if (!force && state.data.date === Core.todayISO() && !state.dataOffline) {
-        toast('今日内容已更新');
+      if (key !== renderedKey || force) {
+        const changed = key !== renderedKey;
+        renderedKey = key;
+        renderAll();
+        if (changed) toast('今日内容已更新');
       }
+      return true;
+    } catch (e) {
+      return false;
     } finally {
       refreshBusy = false;
     }
   }
 
-  // ---------- 今日视图 ----------
+  // ---------- 状态提示 ----------
   function sourceMeta(data) {
-    return `${Core.sourceLabel(data.source)} · AI 辅助解读 · 内容日期 ${data.date}`;
+    const parts = [`来源：${Core.sourceLabel(data.source)}`];
+    if (data.generated_at) parts.push(`生成于 ${formatDateTime(data.generated_at)}`);
+    if (data.mode === 'curated') parts.push('内置精选');
+    return parts.join(' · ');
   }
 
   function statusMessage() {
     if (!state.data) return null;
     if (state.dataOffline) {
-      return { kind: 'warn', text: `当前离线，正在显示上次成功同步的一期（${state.data.date}）。联网后刷新即可更新。` };
+      return { kind: 'warn', text: `当前离线，正在显示上次成功同步的一期（${state.data.date}）。联网后会自动刷新。` };
     }
     const today = Core.todayISO();
     if (state.data.date !== today) {
@@ -291,14 +358,9 @@
     return null;
   }
 
-  function makeButton(className, text, attrs) {
-    const btn = node('button', className, text);
-    btn.type = 'button';
-    if (attrs) Object.entries(attrs).forEach(([k, v]) => btn.setAttribute(k, String(v)));
-    return btn;
-  }
-
-  function renderCard(entry, kind) {
+  // ---------- 卡片 ----------
+  function renderCard(entry, kind, options) {
+    const opts = options || {};
     const card = entry[kind];
     const label = Core.KIND_LABEL[kind];
     const key = favKey(entry.date, kind);
@@ -309,31 +371,34 @@
 
     const meta = node('div', 'card-meta');
     meta.appendChild(node('span', `tag-badge ${kind}`, label));
-    if (kind === 'psychology' && card.plain_ai) {
-      meta.appendChild(node('span', 'ai-badge', 'AI 解读'));
-    }
-    if (kind === 'mao' && card.plain_ai) {
-      meta.appendChild(node('span', 'ai-badge', 'AI 白话'));
-    }
+    if (card.plain_ai) meta.appendChild(node('span', 'ai-badge', kind === 'mao' ? 'AI 白话' : 'AI 解读'));
+    if (opts.highlight) meta.appendChild(node('span', 'reading-mini', Core.readingLabel(entry)));
     article.appendChild(meta);
 
-    article.appendChild(node('h2', 'card-title', card.title));
+    appendHighlighted(article, 'h2', 'card-title', card.title, opts.highlight || '');
 
     const quoteText = kind === 'psychology' ? card.content : card.excerpt;
-    if (quoteText) article.appendChild(node('blockquote', 'quote', quoteText));
+    if (quoteText) appendHighlighted(article, 'blockquote', 'quote', quoteText, opts.highlight || '');
 
     const plainBlock = node('div', 'plain-block');
     plainBlock.appendChild(node('span', 'section-kicker', '大白话'));
-    plainBlock.appendChild(node('p', null, card.plain));
+    appendHighlighted(plainBlock, 'p', null, card.plain, opts.highlight || '');
     article.appendChild(plainBlock);
+
+    if (card.insight) {
+      const insightBlock = node('div', 'plain-block insight-block');
+      insightBlock.appendChild(node('span', 'section-kicker', '多看一眼'));
+      appendHighlighted(insightBlock, 'p', null, card.insight, opts.highlight || '');
+      article.appendChild(insightBlock);
+    }
 
     const practice = node('div', 'practice-grid');
     const actionBox = node('div', 'practice action');
     actionBox.appendChild(node('span', 'section-kicker', '今日一用'));
-    actionBox.appendChild(node('p', null, card.action));
+    appendHighlighted(actionBox, 'p', null, card.action, opts.highlight || '');
     const questionBox = node('div', 'practice question');
     questionBox.appendChild(node('span', 'section-kicker', '想一想'));
-    questionBox.appendChild(node('p', null, card.question));
+    appendHighlighted(questionBox, 'p', null, card.question, opts.highlight || '');
     practice.append(actionBox, questionBox);
     article.appendChild(practice);
 
@@ -352,7 +417,8 @@
 
     const tools = node('div', 'card-tools');
     const favBtn = makeButton(`tool-btn fav-btn${isFav ? ' active' : ''}`, isFav ? '★ 已收藏' : '☆ 收藏', {
-      'data-fav-key': key, 'data-fav-kind': kind, 'data-date': entry.date, 'aria-pressed': isFav ? 'true' : 'false',
+      'data-fav-key': key, 'data-fav-kind': kind, 'data-date': entry.date, 'data-fav-title': card.title,
+      'aria-pressed': isFav ? 'true' : 'false',
     });
     const copyBtn = makeButton('tool-btn', '⧉ 复制文字', { 'data-copy-kind': kind, 'data-date': entry.date, 'aria-label': `复制${label}文字` });
     const shareBtn = makeButton('tool-btn', '▣ 生成分享图', { 'data-share-kind': kind, 'data-date': entry.date, 'aria-label': `生成${label}分享卡片` });
@@ -361,36 +427,39 @@
     return article;
   }
 
+  // ---------- 今日 ----------
   function renderToday() {
     const cardsEl = $('#todayCards');
     const actionsEl = $('#todayActions');
     const noteCard = $('#todayNoteCard');
     const banner = $('#statusBanner');
     const data = state.data;
+    const today = Core.todayISO();
+    const progress = Core.weekProgress(readDatesArray(), today);
 
     if (!data) {
       banner.hidden = true;
       actionsEl.hidden = true;
       noteCard.hidden = true;
-      $('#todayDate').textContent = '毛选';
+      $('#todayDate').textContent = '每日一思';
       $('#streakNum').textContent = '0';
       $('#todaySub').textContent = '每天两条，读一点，想一下，用一次。';
+      $('#todayMeta').textContent = '';
       cardsEl.replaceChildren();
       const empty = node('div', 'empty-state');
       empty.appendChild(node('div', 'empty-icon', '☁'));
       empty.appendChild(node('h2', null, '暂时没能取到内容'));
       empty.appendChild(node('p', null, state.dataError ? `原因：${state.dataError}。请检查网络后重试。` : '请检查网络后重试。'));
-      const retry = makeButton('btn primary', '重新加载', { 'data-action': 'retry' });
-      empty.appendChild(retry);
+      empty.appendChild(makeButton('btn primary', '重新加载', { 'data-action': 'retry' }));
       cardsEl.appendChild(empty);
       return;
     }
 
-    $('#todayDate').textContent = `${Core.longDate(data.date)} · 毛选`;
+    $('#todayDate').textContent = `${Core.longDate(data.date)} · 今日`;
     $('#todaySub').textContent = `${Core.sourceLabel(data.source)}。读一点，想一下，用一次。`;
+    $('#todayMeta').textContent = `本周已读 ${progress.daysRead}/7 · 最长连续 ${progress.longest} 天 · 预计 ${Core.readingMinutes(data)} 分钟`;
     $('#dataMeta').textContent = `本页数据：${sourceMeta(data)}。`;
-    const streak = Core.calcStreak(readDatesArray(), Core.todayISO());
-    $('#streakNum').textContent = String(streak);
+    $('#streakNum').textContent = String(progress.streak);
 
     const status = statusMessage();
     if (status) {
@@ -412,7 +481,7 @@
     if (document.activeElement !== textarea || textarea.value !== nextValue) {
       textarea.value = nextValue;
     }
-    $('#noteStatus').textContent = nextValue ? '已保存在本机' : '仅保存在本机';
+    $('#noteStatus').textContent = note && note.text ? `已保存 ${formatTime(note.updatedAt)}` : '仅保存在本机';
   }
 
   function updateTodayReadButton() {
@@ -423,7 +492,12 @@
     const isRead = state.read.has(data.date);
     btn.textContent = isRead ? '✓ 已读完（点击取消打卡）' : '✓ 今日读完，打卡';
     btn.classList.toggle('is-read', isRead);
-    if (hint) hint.textContent = isRead ? `今天是连续阅读的第 ${Core.calcStreak(readDatesArray(), Core.todayISO())} 天。` : '读完两页，给今天留个记号。';
+    btn.setAttribute('aria-pressed', isRead ? 'true' : 'false');
+    if (hint) {
+      hint.textContent = isRead
+        ? `今天是连续阅读的第 ${Core.calcStreak(readDatesArray(), Core.todayISO())} 天。`
+        : '读完两页，给今天留个记号。';
+    }
   }
 
   function updateReaderReadButton() {
@@ -432,6 +506,7 @@
     const isRead = state.read.has(state.readerDate);
     btn.textContent = isRead ? '✓ 这天已读完（点击取消）' : '✓ 这天读完了';
     btn.classList.toggle('is-read', isRead);
+    btn.setAttribute('aria-pressed', isRead ? 'true' : 'false');
   }
 
   function refreshFavoriteButtons() {
@@ -440,78 +515,156 @@
       const active = Boolean(state.favorites[key]);
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      const kind = btn.dataset.favKind;
-      btn.textContent = active ? '★ 已收藏' : (kind === 'mao' ? '☆ 收藏' : '☆ 收藏');
+      btn.textContent = active ? '★ 已收藏' : '☆ 收藏';
     });
   }
 
-  function toggleFavorite(date, kind) {
+  function toggleFavorite(date, kind, titleHint) {
     const key = favKey(date, kind);
     if (state.favorites[key]) {
+      const removed = state.favorites[key];
       delete state.favorites[key];
-      toast('已取消收藏');
-    } else {
-      const entry = getEntry(date);
-      if (!entry) { toast('暂时找不到这一条内容'); return; }
-      state.favorites[key] = {
-        date, kind, title: entry[kind].title, savedAt: new Date().toISOString(),
-      };
-      toast('已收藏，可在「我的」里回看');
+      saveUserData();
+      afterUserDataChange();
+      toast('已取消收藏', {
+        actionLabel: '撤销',
+        onAction: () => {
+          state.favorites[key] = removed;
+          saveUserData();
+          afterUserDataChange();
+          toast('已恢复收藏');
+        },
+      });
+      return;
     }
-    storageSet(KEYS.favorites, state.favorites);
-    refreshFavoriteButtons();
-    if (state.tab === 'mine') renderMine();
+    const entry = getEntry(date);
+    if (!entry) { toast('暂时找不到这一条内容'); return; }
+    state.favorites[key] = {
+      date, kind, title: entry[kind].title || titleHint || '', savedAt: new Date().toISOString(),
+    };
+    saveUserData();
+    afterUserDataChange();
+    toast('已收藏，可在「我的」里回看');
   }
 
   function toggleRead(date) {
     if (!date) return;
-    let marked;
-    if (state.read.has(date)) {
-      state.read.delete(date);
-      marked = false;
-      toast('已取消这天的打卡');
-    } else {
-      state.read.add(date);
-      marked = true;
-      toast(`已打卡，连续阅读 ${Core.calcStreak(readDatesArray(), Core.todayISO())} 天`);
-    }
-    storageSet(KEYS.read, readDatesArray().sort());
-    if (state.data && state.data.date === date) {
-      $('#streakNum').textContent = String(Core.calcStreak(readDatesArray(), Core.todayISO()));
-      updateTodayReadButton();
-    }
-    updateReaderReadButton();
-    if (state.tab === 'archive') renderArchive();
-    if (state.tab === 'mine') renderMine();
-    return marked;
+    const wasRead = state.read.has(date);
+    if (wasRead) state.read.delete(date);
+    else state.read.add(date);
+    saveUserData();
+    afterUserDataChange();
+    toast(wasRead
+      ? '已取消这天的打卡'
+      : `已打卡，连续阅读 ${Core.calcStreak(readDatesArray(), Core.todayISO())} 天`);
   }
 
-  function handleNoteInput(value) {
+  function afterUserDataChange() {
+    refreshFavoriteButtons();
+    if (state.tab === 'today') renderToday();
+    else if (state.tab === 'archive') renderArchive();
+    else if (state.tab === 'mine') renderMine();
+    if (state.readerDate) {
+      updateReaderReadButton();
+      updateReaderNav();
+    }
+  }
+
+  function flushNote() {
+    if (state.noteTimer) {
+      clearTimeout(state.noteTimer);
+      state.noteTimer = null;
+      const textarea = $('#todayNote');
+      if (textarea) handleNoteInput(textarea.value, true);
+    }
+  }
+
+  function handleNoteInput(value, immediate) {
     const data = state.data;
     if (!data) return;
-    const text = value.slice(0, 2000);
-    if (text.trim()) {
-      state.notes[data.date] = { date: data.date, text, updatedAt: new Date().toISOString() };
-    } else {
-      delete state.notes[data.date];
-    }
+    const text = value.slice(0, NOTE_MAX);
+    const apply = () => {
+      if (text.trim()) {
+        state.notes[data.date] = { date: data.date, text, updatedAt: new Date().toISOString() };
+      } else {
+        delete state.notes[data.date];
+      }
+      storageSet(KEYS.notes, state.notes);
+      const status = $('#noteStatus');
+      if (status) status.textContent = text.trim() ? `已保存 ${formatTime(new Date().toISOString())}` : '仅保存在本机';
+    };
+    if (state.noteTimer) { clearTimeout(state.noteTimer); state.noteTimer = null; }
+    if (immediate) { apply(); return; }
+    const status = $('#noteStatus');
+    if (status) status.textContent = '正在保存…';
+    state.noteTimer = window.setTimeout(() => { state.noteTimer = null; apply(); }, 300);
+  }
+
+  function clearTodayNote() {
+    const data = state.data;
+    if (!data) return;
+    const prev = state.notes[data.date];
+    if (!prev) { toast('今天还没有写笔记'); return; }
+    delete state.notes[data.date];
     storageSet(KEYS.notes, state.notes);
-    $('#noteStatus').textContent = text.trim() ? '已保存在本机' : '仅保存在本机';
+    const textarea = $('#todayNote');
+    if (textarea) textarea.value = '';
+    $('#noteStatus').textContent = '仅保存在本机';
+    toast('笔记已清空', {
+      actionLabel: '撤销',
+      onAction: () => {
+        state.notes[data.date] = prev;
+        storageSet(KEYS.notes, state.notes);
+        const ta = $('#todayNote');
+        if (ta) ta.value = prev.text || '';
+        const status = $('#noteStatus');
+        if (status) status.textContent = `已保存 ${formatTime(prev.updatedAt)}`;
+        if (state.tab === 'mine') renderMine();
+      },
+    });
+    if (state.tab === 'mine') renderMine();
   }
 
   // ---------- 往期视图 ----------
   function renderArchive() {
     const tagsEl = $('#tagChips');
+    const statusEl = $('#statusChips');
     const listEl = $('#archiveList');
     const allTags = Core.getAllTags(state.archive);
     if (state.tag !== '全部' && !allTags.some((item) => item.tag === state.tag)) state.tag = '全部';
 
+    const readDates = readDatesArray();
+    const unreadCount = state.archive.filter((entry) => !state.read.has(entry.date)).length;
+    const favCount = state.archive.filter((entry) => state.favorites[favKey(entry.date, 'psychology')] || state.favorites[favKey(entry.date, 'mao')]).length;
+
+    if (statusEl) {
+      statusEl.replaceChildren();
+      const statuses = [
+        { key: 'all', label: `全部 ${state.archive.length}` },
+        { key: 'unread', label: `未读 ${unreadCount}` },
+        { key: 'fav', label: `已收藏 ${favCount}` },
+      ];
+      statuses.forEach(({ key, label }) => {
+        const active = state.statusFilter === key;
+        statusEl.appendChild(makeButton(`chip${active ? ' active' : ''}`, label, {
+          'data-status': key, 'aria-pressed': active ? 'true' : 'false',
+        }));
+      });
+    }
+
+    const sortBtn = $('#sortBtn');
+    if (sortBtn) sortBtn.textContent = state.sort === 'old' ? '最旧在前 ↑' : '最新在前 ↓';
+
     tagsEl.replaceChildren();
-    const allChip = makeButton(`chip${state.tag === '全部' ? ' active' : ''}`, `全部 ${state.archive.length}`, { 'data-tag': '全部', 'aria-pressed': state.tag === '全部' ? 'true' : 'false' });
-    tagsEl.appendChild(allChip);
+    const allActive = state.tag === '全部';
+    tagsEl.appendChild(makeButton(`chip${allActive ? ' active' : ''}`, `全部标签 ${state.archive.length}`, {
+      'data-tag': '全部', 'aria-pressed': allActive ? 'true' : 'false',
+    }));
     allTags.forEach(({ tag, count }) => {
-      const chip = makeButton(`chip${state.tag === tag ? ' active' : ''}`, `${tag} ${count}`, { 'data-tag': tag, 'aria-pressed': state.tag === tag ? 'true' : 'false' });
-      tagsEl.appendChild(chip);
+      const active = state.tag === tag;
+      tagsEl.appendChild(makeButton(`chip${active ? ' active' : ''}`, `${tag} ${count}`, {
+        'data-tag': tag, 'aria-pressed': active ? 'true' : 'false',
+      }));
     });
 
     const readArchiveCount = state.archive.filter((entry) => state.read.has(entry.date)).length;
@@ -519,49 +672,76 @@
       ? `已收录 ${state.archive.length} 期 · 你已读 ${readArchiveCount} 期。` + (state.archiveOffline ? '（离线缓存）' : '')
       : '把错过的那些天，找回来读。';
 
-    const filtered = Core.filterEntries(state.archive, state.query, state.tag);
+    const filtered = Core.searchEntries(state.archive, {
+      query: state.query, tag: state.tag, status: state.statusFilter, sort: state.sort,
+      readDates, favorites: state.favorites,
+    });
+    const countEl = $('#archiveCount');
+    if (countEl) {
+      const filtering = state.query || state.tag !== '全部' || state.statusFilter !== 'all';
+      countEl.textContent = filtering
+        ? `筛选出 ${filtered.length} 期` + (state.sort === 'old' ? '（由旧到新）' : '')
+        : `共 ${filtered.length} 期` + (state.sort === 'old' ? '（由旧到新）' : '');
+    }
+
     listEl.replaceChildren();
     if (!filtered.length) {
       const empty = node('div', 'empty-state');
       empty.appendChild(node('div', 'empty-icon', state.archive.length ? '⌕' : '▤'));
       empty.appendChild(node('h2', null, state.archive.length ? '没有找到匹配的内容' : '往期正在路上'));
-      empty.appendChild(node('p', null, state.archive.length ? '换个关键词，或者看看全部标签。' : '等明天再来看，这里会慢慢长出你的阅读轨迹。'));
+      empty.appendChild(node('p', null, state.archive.length
+        ? '换个关键词，或者看看全部标签。支持多个词（空格分开）和 #标签。'
+        : '等明天再来看，这里会慢慢长出你的阅读轨迹。'));
       if (state.archive.length) empty.appendChild(makeButton('btn ghost', '清除筛选', { 'data-action': 'reset-filters' }));
       listEl.appendChild(empty);
       return;
     }
-    filtered.slice(0, state.archiveLimit).forEach((entry) => listEl.appendChild(renderArchiveItem(entry)));
+
+    let lastMonth = '';
+    filtered.slice(0, state.archiveLimit).forEach((entry) => {
+      const month = entry.date.slice(0, 7);
+      if (month !== lastMonth) {
+        lastMonth = month;
+        const [y, m] = month.split('-');
+        listEl.appendChild(node('h2', 'month-heading', `${y} 年 ${Number(m)} 月`));
+      }
+      listEl.appendChild(renderArchiveItem(entry, state.query));
+    });
     if (filtered.length > state.archiveLimit) {
       const more = makeButton('btn ghost more-btn', `加载更多（还有 ${filtered.length - state.archiveLimit} 期）`, { 'data-action': 'more-archive' });
       listEl.appendChild(more);
     }
   }
 
-  function renderArchiveItem(entry) {
+  function renderArchiveItem(entry, query) {
     const item = node('article', 'archive-item');
     const isRead = state.read.has(entry.date);
     if (isRead) item.classList.add('is-read');
+    const isFav = Boolean(state.favorites[favKey(entry.date, 'psychology')] || state.favorites[favKey(entry.date, 'mao')]);
 
     const dateBox = node('div', 'archive-date');
     dateBox.appendChild(node('strong', null, Core.shortDate(entry.date)));
-    dateBox.appendChild(node('span', null, `${Core.weekdayCN(entry.date)}${isRead ? ' · 已读' : ''}`));
+    dateBox.appendChild(node('span', null, `${Core.weekdayCN(entry.date)}${isRead ? ' · 已读' : ''}${isFav ? ' · ★' : ''}`));
     item.appendChild(dateBox);
 
     const body = node('div', 'archive-body');
     const titles = node('div', 'archive-titles');
     const psyTitle = node('span', 'archive-title');
     psyTitle.appendChild(node('i', 'dot psych'));
-    psyTitle.appendChild(document.createTextNode(entry.psychology.title));
+    psyTitle.appendChild(appendHighlighted(node('span'), 'span', null, entry.psychology.title, query || ''));
     const maoTitle = node('span', 'archive-title');
     maoTitle.appendChild(node('i', 'dot mao'));
-    maoTitle.appendChild(document.createTextNode(entry.mao.title));
+    maoTitle.appendChild(appendHighlighted(node('span'), 'span', null, entry.mao.title, query || ''));
     titles.append(psyTitle, maoTitle);
     body.appendChild(titles);
-    body.appendChild(node('p', 'archive-preview', entry.psychology.plain));
+    const preview = node('p', 'archive-preview');
+    appendHighlighted(preview, 'span', null, Core.truncateText(entry.psychology.plain, 84), query || '');
+    body.appendChild(preview);
     const tags = node('div', 'archive-tags');
     Array.from(new Set([...entry.psychology.tags, ...entry.mao.tags])).slice(0, 4).forEach((tag) => {
       tags.appendChild(node('span', 'mini-tag', tag));
     });
+    tags.appendChild(node('span', 'mini-tag ghost', Core.readingLabel(entry)));
     body.appendChild(tags);
     item.appendChild(body);
 
@@ -573,35 +753,96 @@
   function resetArchiveFilters() {
     state.tag = '全部';
     state.query = '';
+    state.statusFilter = 'all';
+    state.sort = 'new';
     state.archiveLimit = 30;
     const input = $('#searchInput');
     if (input) input.value = '';
+    const clear = $('#searchClearBtn');
+    if (clear) clear.hidden = true;
+    renderArchive();
+    replaceRoute();
+  }
+
+  function setArchiveQueryFromInput() {
+    const input = $('#searchInput');
+    if (input) state.query = input.value;
+    const clear = $('#searchClearBtn');
+    if (clear) clear.hidden = !(state.query && state.query.length);
+    state.archiveLimit = 30;
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => { searchTimer = null; }, 0);
     renderArchive();
   }
 
   // ---------- 阅读弹层 ----------
-  function openReader(date) {
+  function openReader(date, options) {
+    const opts = options || {};
     const entry = getEntry(date);
     if (!entry) { toast('暂时找不到这一期内容'); return; }
+    const wasOpen = Boolean(state.readerDate);
+    if (!wasOpen) {
+      state.readerReturnFocus = document.activeElement;
+      state.readerReturnRoute = opts.keepReturn === false ? '#today' : currentRouteString();
+    }
     state.readerDate = date;
-    state.readerReturnFocus = document.activeElement;
     $('#readerTitle').textContent = Core.longDate(date);
-    $('#readerMeta').textContent = `${Core.sourceLabel(entry.source)} · 往期阅读`;
-    $('#readerBody').replaceChildren(renderCard(entry, 'psychology'), renderCard(entry, 'mao'));
+    const neighbor = Core.entryNeighbors(state.archive, date);
+    $('#readerMeta').textContent = `${Core.sourceLabel(entry.source)} · ${Core.readingLabel(entry)} · ${neighbor.index || 1}/${neighbor.total || 1}`;
+    $('#readerBody').replaceChildren(
+      renderCard(entry, 'psychology', { highlight: state.query }),
+      renderCard(entry, 'mao', { highlight: state.query })
+    );
     updateReaderReadButton();
+    updateReaderNav();
     const modal = $('#readerModal');
     modal.hidden = false;
     document.body.classList.add('modal-open');
+    modal.scrollTop = 0;
+    setReaderProgress(0);
+    if (opts.pushRoute !== false) {
+      try { history.pushState(null, '', `#read=${date}`); } catch (e) { /* ignore */ }
+    } else if (wasOpen) {
+      try { history.replaceState(null, '', `#read=${date}`); } catch (e) { /* ignore */ }
+    }
     const close = $('#closeReaderBtn');
     if (close) close.focus();
   }
 
-  function closeReader() {
+  function updateReaderNav() {
+    const prevBtn = $('#readerPrevBtn');
+    const nextBtn = $('#readerNextBtn');
+    const pos = $('#readerPos');
+    if (!state.readerDate) return;
+    const neighbor = Core.entryNeighbors(state.archive, state.readerDate);
+    if (prevBtn) prevBtn.disabled = !neighbor.prev;
+    if (nextBtn) nextBtn.disabled = !neighbor.next;
+    if (pos) pos.textContent = `${neighbor.index} / ${neighbor.total}`;
+  }
+
+  function setReaderProgress(ratio) {
+    const bar = $('#readerProgress');
+    if (!bar) return;
+    const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+    bar.style.width = `${pct}%`;
+    bar.parentElement.setAttribute('aria-label', `阅读进度 ${pct}%`);
+  }
+
+  function hideReader() {
     const modal = $('#readerModal');
-    if (modal.hidden) return;
+    if (!modal || modal.hidden) return;
     modal.hidden = true;
     document.body.classList.remove('modal-open');
     state.readerDate = null;
+  }
+
+  function closeReader() {
+    const modal = $('#readerModal');
+    if (!modal || modal.hidden) return;
+    hideReader();
+    if (location.hash.indexOf('#read=') === 0) {
+      try { history.replaceState(null, '', state.readerReturnRoute || '#today'); } catch (e) { /* ignore */ }
+    }
     const target = state.readerReturnFocus;
     state.readerReturnFocus = null;
     if (target && typeof target.focus === 'function' && document.contains(target)) target.focus();
@@ -610,10 +851,21 @@
   // ---------- 我的视图 ----------
   function renderStats() {
     const grid = $('#statsGrid');
+    const readDates = readDatesArray();
+    const today = Core.todayISO();
+    let minutes = 0;
+    const readSet = new Set(readDates);
+    state.archive.forEach((entry) => {
+      if (readSet.has(entry.date)) minutes += Core.readingMinutes(entry);
+    });
+    const notesCount = Object.values(state.notes).filter((note) => note && Core.validDate(note.date) && String(note.text || '').trim()).length;
     const stats = [
-      { label: '连续阅读', value: Core.calcStreak(readDatesArray(), Core.todayISO()), unit: '天' },
+      { label: '连续阅读', value: Core.calcStreak(readDates, today), unit: '天' },
+      { label: '最长连续', value: Core.calcLongestStreak(readDates), unit: '天' },
       { label: '已读天数', value: state.read.size, unit: '天' },
       { label: '收藏卡片', value: Object.keys(state.favorites).length, unit: '条' },
+      { label: '笔记', value: notesCount, unit: '篇' },
+      { label: '阅读时长', value: minutes, unit: '分钟' },
     ];
     grid.replaceChildren();
     stats.forEach((item) => {
@@ -625,12 +877,39 @@
     });
   }
 
+  function renderHeatmap() {
+    const grid = $('#heatmapGrid');
+    const count = $('#heatmapCount');
+    if (!grid) return;
+    const today = Core.todayISO();
+    const map = Core.buildHeatmap(readDatesArray(), today, 8);
+    grid.replaceChildren();
+    let readCount = 0;
+    let pastCount = 0;
+    map.columns.forEach((column) => {
+      const col = node('div', 'heat-col');
+      column.forEach((cell) => {
+        const cls = `heat-cell${cell.read ? ' read' : ''}${cell.future ? ' future' : ''}${cell.date === today ? ' today' : ''}`;
+        const el = node('i', cls);
+        el.title = `${cell.date} · ${cell.future ? '还没到' : (cell.read ? '已读' : '未读')}`;
+        col.appendChild(el);
+        if (!cell.future) { pastCount += 1; if (cell.read) readCount += 1; }
+      });
+      grid.appendChild(col);
+    });
+    if (count) count.textContent = `最近 8 周已读 ${readCount} 天 / ${pastCount} 天`;
+  }
+
   function renderWeekly(review) {
+    weeklyReview = review;
     const panel = $('#weeklyPanel');
     panel.replaceChildren();
     const head = node('div', 'panel-head');
     head.appendChild(node('h2', null, '本周回顾'));
-    head.appendChild(node('span', 'panel-count', `${Core.shortDate(review.weekStart)} — ${Core.shortDate(review.weekEnd)}`));
+    const tools = node('div', 'panel-tools');
+    tools.appendChild(node('span', 'panel-count', `${Core.shortDate(review.weekStart)} — ${Core.shortDate(review.weekEnd)}`));
+    tools.appendChild(makeButton('link-btn', '复制', { 'data-action': 'copy-weekly', 'aria-label': '复制本周回顾 Markdown' }));
+    head.appendChild(tools);
     panel.appendChild(head);
 
     const strip = node('div', 'week-strip');
@@ -644,6 +923,12 @@
       strip.appendChild(cell);
     });
     panel.appendChild(strip);
+
+    const progress = node('div', 'week-progress');
+    const bar = node('i');
+    bar.style.width = `${Math.round((review.daysRead / 7) * 100)}%`;
+    progress.appendChild(bar);
+    panel.appendChild(progress);
 
     const summary = node('p', 'weekly-summary');
     summary.textContent = review.daysRead
@@ -661,7 +946,7 @@
       const list = node('div', 'weekly-list');
       review.entries.forEach((entry) => {
         const row = makeButton('weekly-row', '', { 'data-open-reader': entry.date, 'aria-label': `打开 ${entry.date} 内容` });
-        row.appendChild(node('span', `dot ${review.entries.length ? 'psych' : 'psych'}`, ''));
+        row.appendChild(node('span', 'dot psych', ''));
         row.appendChild(node('span', 'weekly-row-date', Core.shortDate(entry.date)));
         const titles = node('span', 'weekly-row-titles');
         titles.appendChild(node('strong', null, entry.psychology.title));
@@ -705,7 +990,10 @@
       main.appendChild(node('strong', 'saved-title', fav.title || '已收藏'));
       row.appendChild(main);
       const actions = node('div', 'saved-actions');
-      if (getEntry(fav.date)) actions.appendChild(makeButton('link-btn', '阅读', { 'data-open-reader': fav.date }));
+      if (getEntry(fav.date)) {
+        actions.appendChild(makeButton('link-btn', '阅读', { 'data-open-reader': fav.date }));
+        actions.appendChild(makeButton('link-btn', '分享图', { 'data-share-kind': fav.kind, 'data-date': fav.date, 'aria-label': `生成 ${fav.date} 分享图` }));
+      }
       actions.appendChild(makeButton('link-btn danger-link', '移除', { 'data-remove-favorite': key }));
       row.appendChild(actions);
       list.appendChild(row);
@@ -741,6 +1029,7 @@
 
   function renderMine() {
     renderStats();
+    renderHeatmap();
     renderWeekly(Core.buildWeeklyReview({
       archive: state.archive,
       today: Core.todayISO(),
@@ -758,11 +1047,29 @@
     }
   }
 
+  function renderAll() {
+    renderToday();
+    renderArchive();
+    renderMine();
+  }
+
   // ---------- 备份 / 导入 / 清理 ----------
+  function downloadBlob(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+
   function exportBackup() {
     const payload = {
       app: 'daily-apk',
       schema_version: 2,
+      version: APP_VERSION,
       exported_at: new Date().toISOString(),
       readDates: readDatesArray().sort(),
       favorites: state.favorites,
@@ -770,50 +1077,48 @@
     };
     try {
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `daily-apk-backup-${Core.todayISO()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      downloadBlob(`daily-apk-backup-${Core.todayISO()}.json`, blob);
       toast('备份已导出');
+    } catch (e) { toast('导出失败：' + (e.message || '浏览器不支持')); }
+  }
+
+  function exportMarkdown() {
+    try {
+      const md = Core.buildMarkdownExport({
+        readDates: readDatesArray(),
+        favorites: state.favorites,
+        notes: state.notes,
+      }, state.archive);
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      downloadBlob(`daily-apk-手账-${Core.todayISO()}.md`, blob);
+      toast('阅读手账已导出（Markdown）');
     } catch (e) { toast('导出失败：' + (e.message || '浏览器不支持')); }
   }
 
   async function importBackup(file) {
     if (!file) return;
     try {
-      const obj = JSON.parse(await file.text());
-      if (!obj || obj.app !== 'daily-apk') throw new Error('不是每日一思的备份文件');
-      let addedReads = 0, addedFavs = 0, addedNotes = 0;
-      if (Array.isArray(obj.readDates)) {
-        obj.readDates.forEach((date) => {
-          if (Core.validDate(date) && !state.read.has(date)) { state.read.add(date); addedReads += 1; }
-        });
-      }
-      if (obj.favorites && typeof obj.favorites === 'object') {
-        Object.entries(obj.favorites).forEach(([key, fav]) => {
-          if (fav && typeof fav === 'object' && Core.validDate(fav.date) && ['psychology', 'mao'].includes(fav.kind) && typeof fav.title === 'string') {
-            state.favorites[key] = fav; addedFavs += 1;
-          }
-        });
-      }
-      if (obj.notes && typeof obj.notes === 'object') {
-        Object.entries(obj.notes).forEach(([, note]) => {
-          if (note && typeof note === 'object' && Core.validDate(note.date) && typeof note.text === 'string') {
-            state.notes[note.date] = { date: note.date, text: note.text.slice(0, 2000), updatedAt: note.updatedAt || new Date().toISOString() };
-            addedNotes += 1;
-          }
-        });
-      }
+      if (file.size > 2 * 1024 * 1024) throw new Error('文件过大（上限 2MB）');
+      let obj;
+      try { obj = JSON.parse(await file.text()); }
+      catch (e) { throw new Error('文件不是合法的 JSON'); }
+      const parsed = Core.normalizeBackup(obj);
+      if (!parsed.ok) throw new Error(parsed.error);
+      const current = { readDates: readDatesArray(), favorites: state.favorites, notes: state.notes };
+      const merged = Core.mergeUserData(current, parsed.data);
+      state.read = new Set(merged.data.readDates);
+      state.favorites = merged.data.favorites;
+      state.notes = merged.data.notes;
       saveUserData();
-      renderToday();
-      renderArchive();
-      renderMine();
+      renderAll();
       refreshFavoriteButtons();
-      toast(`导入完成：合并了 ${addedReads} 条打卡、${addedFavs} 条收藏、${addedNotes} 篇笔记`);
+      const parts = [];
+      if (merged.added.reads) parts.push(`${merged.added.reads} 条打卡`);
+      if (merged.added.favs) parts.push(`${merged.added.favs} 条收藏`);
+      if (merged.added.notes) parts.push(`${merged.added.notes} 篇笔记`);
+      if (merged.updated.notes) parts.push(`更新 ${merged.updated.notes} 篇笔记`);
+      const skipped = parsed.skipped.reads + parsed.skipped.favs + parsed.skipped.notes;
+      toast(`导入完成：${parts.length ? parts.join('、') : '没有新内容'}${skipped ? `（忽略 ${skipped} 条无效数据）` : ''}`);
     } catch (e) {
       toast('导入失败：' + (e.message || '文件格式不正确'));
     }
@@ -821,16 +1126,25 @@
 
   function clearLocalData() {
     if (!window.confirm('确定清除本机的打卡、收藏和笔记吗？此操作不可撤销（可先导出备份）。')) return;
+    const snap = snapshotUserData();
     state.read = new Set();
     state.favorites = {};
     state.notes = {};
     storageRemove(KEYS.read);
     storageRemove(KEYS.favorites);
     storageRemove(KEYS.notes);
-    renderToday();
-    renderArchive();
-    renderMine();
-    toast('本机阅读数据已清除');
+    renderAll();
+    refreshFavoriteButtons();
+    toast('本机阅读数据已清除', {
+      actionLabel: '撤销',
+      duration: 6000,
+      onAction: () => {
+        restoreUserData(snap);
+        renderAll();
+        refreshFavoriteButtons();
+        toast('已恢复本机数据');
+      },
+    });
   }
 
   // ---------- 分享卡片（Canvas 导出 PNG） ----------
@@ -1029,9 +1343,77 @@
     }
   }
 
-  // ---------- 标签页 / 安装 ----------
-  function switchTab(tab) {
-    if (!TABS.includes(tab)) tab = 'today';
+  // ---------- 路由 ----------
+  function currentRouteString() {
+    if (state.tab === 'archive') {
+      return Core.buildRoute({
+        name: 'archive',
+        params: {
+          q: state.query,
+          tag: state.tag === '全部' ? '' : state.tag,
+          status: state.statusFilter,
+          sort: state.sort,
+        },
+      });
+    }
+    if (state.tab === 'mine') return '#mine';
+    return '#today';
+  }
+
+  function pushRoute() {
+    const route = currentRouteString();
+    if (location.hash === route) return;
+    try { history.pushState(null, '', route); } catch (e) { /* ignore */ }
+  }
+
+  function replaceRoute() {
+    if (state.readerDate) return;
+    const route = currentRouteString();
+    if (location.hash === route) return;
+    try { history.replaceState(null, '', route); } catch (e) { /* ignore */ }
+  }
+
+  function readRouteIntoState(route) {
+    if (route.name === 'archive') {
+      state.tab = 'archive';
+      state.query = route.params.q || '';
+      state.tag = route.params.tag || '全部';
+      state.statusFilter = ['unread', 'fav'].includes(route.params.status) ? route.params.status : 'all';
+      state.sort = route.params.sort === 'old' ? 'old' : 'new';
+      state.archiveLimit = 30;
+      const input = $('#searchInput');
+      if (input) input.value = state.query;
+      const clear = $('#searchClearBtn');
+      if (clear) clear.hidden = !state.query;
+    } else if (route.name === 'mine') {
+      state.tab = 'mine';
+    } else if (route.name !== 'read') {
+      state.tab = 'today';
+    }
+  }
+
+  function applyRouteFromLocation() {
+    const route = Core.parseRoute(location.hash || '#today');
+    if (route.name === 'read') {
+      if (Core.validDate(route.date)) {
+        openReader(route.date, { pushRoute: false });
+      } else {
+        toast('链接里的日期无效');
+        replaceHash('#today');
+      }
+      return;
+    }
+    if (state.readerDate) hideReader();
+    readRouteIntoState(route);
+    showTabVisual();
+  }
+
+  function replaceHash(hash) {
+    try { history.replaceState(null, '', hash); } catch (e) { /* ignore */ }
+  }
+
+  function showTabVisual() {
+    const tab = TABS.includes(state.tab) ? state.tab : 'today';
     state.tab = tab;
     TABS.forEach((name) => {
       const view = $(`#view-${name}`);
@@ -1044,11 +1426,28 @@
       }
     });
     if (tab === 'today') renderToday();
-    if (tab === 'archive') renderArchive();
-    if (tab === 'mine') renderMine();
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    else if (tab === 'archive') renderArchive();
+    else renderMine();
   }
 
+  function switchTab(tab, options) {
+    const opts = options || {};
+    if (!TABS.includes(tab)) tab = 'today';
+    state.tab = tab;
+    showTabVisual();
+    if (opts.push !== false) pushRoute();
+    if (opts.scroll !== false) window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  // ---------- 随机一篇 ----------
+  function openRandomEntry() {
+    const current = state.data && state.tab === 'today' ? state.data.date : null;
+    const entry = Core.pickRandomEntry(state.archive, current);
+    if (!entry) { toast('还没有可读的往期内容'); return; }
+    openReader(entry.date);
+  }
+
+  // ---------- 安装 / Service Worker ----------
   async function promptInstall() {
     if (!state.installPrompt) { toast('请使用浏览器菜单中的“安装应用”或“添加到主屏幕”'); return; }
     state.installPrompt.prompt();
@@ -1061,7 +1460,21 @@
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => { /* 离线增强失败不影响阅读 */ });
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.addEventListener('updatefound', () => {
+          const sw = reg.installing;
+          if (!sw) return;
+          sw.addEventListener('statechange', () => {
+            if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+              toast('发现新版本，点击刷新即可使用', {
+                actionLabel: '刷新',
+                duration: 8000,
+                onAction: () => location.reload(),
+              });
+            }
+          });
+        });
+      }).catch(() => { /* 离线增强失败不影响阅读 */ });
     });
   }
 
@@ -1078,16 +1491,58 @@
     if (installBtn) installBtn.addEventListener('click', promptInstall);
     const markReadBtn = $('#markReadBtn');
     if (markReadBtn) markReadBtn.addEventListener('click', () => { if (state.data) toggleRead(state.data.date); });
+    const surpriseBtn = $('#surpriseBtn');
+    if (surpriseBtn) surpriseBtn.addEventListener('click', openRandomEntry);
+    const welcomeCloseBtn = $('#welcomeCloseBtn');
+    if (welcomeCloseBtn) welcomeCloseBtn.addEventListener('click', () => {
+      storageSet(KEYS.welcome, true);
+      const card = $('#welcomeCard');
+      if (card) card.hidden = true;
+    });
     const noteInput = $('#todayNote');
-    if (noteInput) noteInput.addEventListener('input', () => handleNoteInput(noteInput.value));
+    if (noteInput) {
+      noteInput.addEventListener('input', () => handleNoteInput(noteInput.value, false));
+      noteInput.addEventListener('blur', () => flushNote());
+      noteInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); handleNoteInput(noteInput.value, true); toast('笔记已保存'); }
+      });
+    }
+    const noteClearBtn = $('#noteClearBtn');
+    if (noteClearBtn) noteClearBtn.addEventListener('click', clearTodayNote);
     const searchInput = $('#searchInput');
-    if (searchInput) searchInput.addEventListener('input', () => {
-      state.query = searchInput.value;
+    if (searchInput) searchInput.addEventListener('input', () => { setArchiveQueryFromInput(); replaceRoute(); });
+    const searchClearBtn = $('#searchClearBtn');
+    if (searchClearBtn) searchClearBtn.addEventListener('click', () => {
+      const input = $('#searchInput');
+      if (input) { input.value = ''; input.focus(); }
+      state.query = '';
+      state.archiveLimit = 30;
+      searchClearBtn.hidden = true;
+      renderArchive();
+      replaceRoute();
+    });
+    const sortBtn = $('#sortBtn');
+    if (sortBtn) sortBtn.addEventListener('click', () => {
+      state.sort = state.sort === 'old' ? 'new' : 'old';
       state.archiveLimit = 30;
       renderArchive();
+      replaceRoute();
+    });
+    const randomBtn = $('#randomBtn');
+    if (randomBtn) randomBtn.addEventListener('click', openRandomEntry);
+    const refreshBtn = $('#refreshBtn');
+    if (refreshBtn) refreshBtn.addEventListener('click', async () => {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = '检查中…';
+      const ok = await refreshContent(true);
+      refreshBtn.disabled = false;
+      refreshBtn.textContent = '立即检查更新';
+      toast(ok ? '已是最新内容' : '检查失败，请稍后再试');
     });
     const exportBtn = $('#exportBtn');
     if (exportBtn) exportBtn.addEventListener('click', exportBackup);
+    const exportMdBtn = $('#exportMdBtn');
+    if (exportMdBtn) exportMdBtn.addEventListener('click', exportMarkdown);
     const importInput = $('#importInput');
     if (importInput) importInput.addEventListener('change', async () => {
       const file = importInput.files && importInput.files[0];
@@ -1103,21 +1558,73 @@
     if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) closeReader(); });
     const readerReadBtn = $('#readerReadBtn');
     if (readerReadBtn) readerReadBtn.addEventListener('click', () => { if (state.readerDate) toggleRead(state.readerDate); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#readerModal').hidden) closeReader(); });
+    const readerPrevBtn = $('#readerPrevBtn');
+    if (readerPrevBtn) readerPrevBtn.addEventListener('click', () => {
+      if (!state.readerDate) return;
+      const neighbor = Core.entryNeighbors(state.archive, state.readerDate);
+      if (neighbor.prev) openReader(neighbor.prev, { pushRoute: false });
+    });
+    const readerNextBtn = $('#readerNextBtn');
+    if (readerNextBtn) readerNextBtn.addEventListener('click', () => {
+      if (!state.readerDate) return;
+      const neighbor = Core.entryNeighbors(state.archive, state.readerDate);
+      if (neighbor.next) openReader(neighbor.next, { pushRoute: false });
+    });
+    const readerLinkBtn = $('#readerLinkBtn');
+    if (readerLinkBtn) readerLinkBtn.addEventListener('click', async () => {
+      if (!state.readerDate) return;
+      const ok = await copyText(shareUrlFor(state.readerDate));
+      toast(ok ? '本期链接已复制' : '复制失败，请手动复制地址栏链接');
+    });
+    const readerScroll = $('#readerModal');
+    if (readerScroll) readerScroll.addEventListener('scroll', () => {
+      const max = readerScroll.scrollHeight - readerScroll.clientHeight;
+      setReaderProgress(max > 0 ? readerScroll.scrollTop / max : 0);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      const modalOpen = !$('#readerModal').hidden;
+      if (e.key === 'Escape' && modalOpen) { closeReader(); return; }
+      if (modalOpen) {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          if (isEditing()) return;
+          const neighbor = Core.entryNeighbors(state.archive, state.readerDate);
+          const target = e.key === 'ArrowLeft' ? neighbor.prev : neighbor.next;
+          if (target) { e.preventDefault(); openReader(target, { pushRoute: false }); }
+        }
+        return;
+      }
+      if (isEditing()) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        switchTab('archive');
+        const input = $('#searchInput');
+        if (input) input.focus();
+      } else if (e.key === 't') {
+        switchTab('today');
+      } else if (e.key === 'a') {
+        switchTab('archive');
+      } else if (e.key === 'm') {
+        switchTab('mine');
+      }
+    });
 
     // 动态内容统一事件委托
     document.addEventListener('click', async (e) => {
-      const target = e.target && e.target.closest ? e.target.closest('button, [data-open-reader], [data-tag]') : null;
+      const target = e.target && e.target.closest
+        ? e.target.closest('button, [data-open-reader], [data-tag], [data-status]')
+        : null;
       if (!target) return;
 
       if (target.dataset.favKey) {
-        toggleFavorite(target.dataset.date, target.dataset.favKind);
+        toggleFavorite(target.dataset.date, target.dataset.favKind, target.dataset.favTitle);
         return;
       }
       if (target.dataset.copyKind) {
         const entry = getEntry(target.dataset.date);
         if (!entry) return;
-        const ok = await copyText(Core.buildShareText(entry, target.dataset.copyKind));
+        const ok = await copyText(Core.buildShareText(entry, target.dataset.copyKind, shareUrlFor(entry.date)));
         toast(ok ? '已复制到剪贴板' : '复制失败，请手动选择文字复制');
         return;
       }
@@ -1130,44 +1637,82 @@
         openReader(target.dataset.openReader);
         return;
       }
+      if (target.dataset.status) {
+        state.statusFilter = target.dataset.status;
+        state.archiveLimit = 30;
+        renderArchive();
+        replaceRoute();
+        return;
+      }
       if (target.dataset.tag) {
         state.tag = target.dataset.tag;
         state.archiveLimit = 30;
         renderArchive();
+        replaceRoute();
         return;
       }
-      if (target.dataset.action === 'more-archive') {
+      const action = target.dataset.action;
+      if (action === 'more-archive') {
         state.archiveLimit += 30;
         renderArchive();
         return;
       }
-      if (target.dataset.action === 'reset-filters') {
+      if (action === 'reset-filters') {
         resetArchiveFilters();
         return;
       }
-      if (target.dataset.action === 'retry') {
+      if (action === 'retry') {
         target.disabled = true;
         target.textContent = '加载中…';
         await loadContent();
-        renderToday();
-        renderArchive();
-        if (state.tab === 'mine') renderMine();
+        renderAll();
+        refreshFavoriteButtons();
+        return;
+      }
+      if (action === 'copy-weekly') {
+        if (!weeklyReview) return;
+        const ok = await copyText(Core.buildWeeklyMarkdown(weeklyReview));
+        toast(ok ? '本周回顾已复制（Markdown）' : '复制失败');
         return;
       }
       if (target.dataset.removeFavorite) {
-        delete state.favorites[target.dataset.removeFavorite];
+        const key = target.dataset.removeFavorite;
+        const removed = state.favorites[key];
+        if (!removed) return;
+        delete state.favorites[key];
         storageSet(KEYS.favorites, state.favorites);
         refreshFavoriteButtons();
         renderMine();
-        toast('已移除收藏');
+        toast('已移除收藏', {
+          actionLabel: '撤销',
+          onAction: () => {
+            state.favorites[key] = removed;
+            storageSet(KEYS.favorites, state.favorites);
+            refreshFavoriteButtons();
+            renderMine();
+            toast('已恢复收藏');
+          },
+        });
         return;
       }
       if (target.dataset.removeNote) {
-        delete state.notes[target.dataset.removeNote];
+        const date = target.dataset.removeNote;
+        const removed = state.notes[date];
+        if (!removed) return;
+        delete state.notes[date];
         storageSet(KEYS.notes, state.notes);
-        if (state.data && state.data.date === target.dataset.removeNote) renderToday();
+        if (state.data && state.data.date === date) renderToday();
         renderMine();
-        toast('笔记已删除');
+        toast('笔记已删除', {
+          actionLabel: '撤销',
+          onAction: () => {
+            state.notes[date] = removed;
+            storageSet(KEYS.notes, state.notes);
+            if (state.data && state.data.date === date) renderToday();
+            renderMine();
+            toast('已恢复笔记');
+          },
+        });
       }
     });
 
@@ -1188,8 +1733,11 @@
       refreshContent(true);
     });
     window.addEventListener('offline', () => toast('网络已断开，仍可阅读已缓存内容'));
+    window.addEventListener('hashchange', applyRouteFromLocation);
+    window.addEventListener('beforeunload', flushNote);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) refreshContent();
+      else flushNote();
     });
     window.setInterval(() => {
       if (!document.hidden) refreshContent();
@@ -1201,16 +1749,30 @@
     loadPrefs();
     applyTheme();
     applyFont();
+    const versionEl = $('#appVersion');
+    if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
     bindEvents();
     registerServiceWorker();
-    const hashTab = (location.hash || '').replace('#', '');
-    state.tab = TABS.includes(hashTab) ? hashTab : 'today';
+
+    const route = Core.parseRoute(location.hash || '#today');
+    if (route.name === 'read' && Core.validDate(route.date)) state.pendingReaderDate = route.date;
+    else readRouteIntoState(route);
+
     await loadContent();
-    renderToday();
-    renderArchive();
-    renderMine();
-    switchTab(state.tab);
+    renderAll();
+    refreshFavoriteButtons();
+    showTabVisual();
     renderedKey = currentContentKey();
+
+    if (!storageGet(KEYS.welcome, false)) {
+      const card = $('#welcomeCard');
+      if (card) card.hidden = false;
+    }
+    if (state.pendingReaderDate) {
+      const date = state.pendingReaderDate;
+      state.pendingReaderDate = null;
+      openReader(date, { pushRoute: false, keepReturn: false });
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

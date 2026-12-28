@@ -36,3 +36,18 @@ jobs:
 
       - name: Frontend logic tests
         run: node --test tests/frontend/
+
+      - name: Syntax check JavaScript
+        run: |
+          node --check docs/core.js
+          node --check docs/app.js
+          node --check docs/sw.js
+
+      - name: Validate manifest and workflow files
+        run: |
+          python -m json.tool docs/manifest.json > /dev/null
+          python - <<'PY'
+          import pathlib
+          for p in pathlib.Path('.github/workflows').glob('*.yml'):
+              print('workflow present:', p)
+          PY

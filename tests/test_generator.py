@@ -182,3 +182,39 @@ def test_validator_rejects_bad_payload(work):
     bad = json.loads(json.dumps(payload, ensure_ascii=False))
     del bad["mao"]["action"]
     assert any("action" in e for e in validate_entry(bad))
+
+
+def test_dry_run_and_stdout_do_not_write_files(work, capsys):
+    out, archive, history = work / "data.json", work / "archive.json", work / "history.json"
+    now = dt.datetime(2026, 12, 21, 7, 30, 0)
+    payload = gen.generate("2026-12-21", "curated", output=out, archive_path=archive,
+                           history_path=history, dry_run=True, now=now)
+    assert not out.exists() and not archive.exists() and not history.exists()
+    assert "dry-run" in capsys.readouterr().out
+    assert payload["date"] == "2026-12-21"
+
+    printed = gen.generate("2026-12-21", "curated", output=out, archive_path=archive,
+                           history_path=history, stdout_mode=True, now=now)
+    assert json.loads(capsys.readouterr().out) == printed
+    assert not out.exists() and not archive.exists() and not history.exists()
+
+
+def test_validator_rejects_unsorted_archive(work):
+    payload = gen.generate("2026-12-21", "curated", output=work / "data.json",
+                           archive_path=work / "archive.json", history_path=work / "history.json")
+    archive = {
+        "schema_version": 2,
+        "updated_at": payload["generated_at"],
+        "entries": [dict(payload, date="2026-12-22"), dict(payload, date="2026-12-20")],
+    }
+    errors = validate_archive(archive)
+    assert any("升序" in e for e in errors)
+
+
+def test_psychology_pool_has_unique_titles_and_valid_cards():
+    titles = [item["title"] for item in gen.PSYCHOLOGY_POOL]
+    assert len(titles) >= 22
+    assert len(titles) == len(set(titles))
+    for item in gen.PSYCHOLOGY_POOL:
+        assert len(item["content"].strip()) >= 8
+        assert len(item["plain"].strip()) >= 20

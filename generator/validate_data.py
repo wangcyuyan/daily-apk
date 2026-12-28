@@ -152,6 +152,7 @@ def validate_archive(archive):
         errors.append("archive.entries 必须是非空数组")
         return errors
     seen = set()
+    dates = []
     for i, entry in enumerate(entries):
         errors.extend(validate_entry(entry, f"archive.entries[{i}]"))
         if isinstance(entry, dict):
@@ -159,6 +160,12 @@ def validate_archive(archive):
             if date in seen:
                 errors.append(f"archive.entries[{i}] 日期重复: {date}")
             seen.add(date)
+            if _valid_date(date):
+                dates.append(date)
+    if dates != sorted(dates):
+        errors.append("archive.entries 必须按日期升序排列")
+    if len(entries) > 400:
+        errors.append("archive.entries 超过 400 条上限")
     return errors
 
 

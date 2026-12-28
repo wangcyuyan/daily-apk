@@ -3,9 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="每日一思：每天两条，一条心理哲学，一条毛选精选。读一点，想一下，用一次。">
-  <meta name="theme-color" content="#f5f1e8">
-  <title>毛选</title>
+  <meta name="description" content="每日一思：每天两条，一条心理哲学，一条毛选精选。读一点，想一下，用一次。支持离线阅读、打卡、收藏、笔记与搜索。">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f1e8" id="metaTheme">
+  <meta property="og:title" content="每日一思 · 口袋里的心理哲学与毛选">
+  <meta property="og:description" content="每天两条：一条心理哲学，一条毛选精选。读一点，想一下，用一次。">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <title>每日一思 · 口袋里的心理哲学与毛选</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -17,12 +22,26 @@
         var savedTheme = JSON.parse(localStorage.getItem('dfh:theme') || 'null');
         var dark = savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        var meta = document.getElementById('metaTheme');
+        if (meta) meta.setAttribute('content', dark ? '#14181b' : '#f5f1e8');
         var font = Number(localStorage.getItem('dfh:font') || '1');
         var steps = [0.94, 1, 1.08, 1.16];
         if (!Number.isFinite(font) || font < 0 || font > 3) font = 1;
         document.documentElement.style.setProperty('--text-scale', String(steps[Math.round(font)]));
       } catch (e) { /* 隐私模式下忽略 */ }
     })();
+  </script>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "每日一思",
+      "description": "每天两条：一条心理哲学，一条毛选精选。读一点，想一下，用一次。",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Any",
+      "inLanguage": "zh-CN",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" }
+    }
   </script>
 </head>
 <body>
@@ -51,11 +70,18 @@
             <p class="eyebrow" id="todayDate">每日一思</p>
             <h1 id="todayHeadline">今天，读两页。</h1>
             <p class="hero-sub" id="todaySub">一条心理哲学，一条毛选精选。读一点，想一下，用一次。</p>
+            <p class="hero-meta" id="todayMeta"></p>
           </div>
           <div class="streak-badge" title="连续阅读天数">
             <strong id="streakNum">0</strong>
             <span>连续阅读</span>
           </div>
+        </section>
+
+        <section class="welcome-card" id="welcomeCard" hidden aria-label="新手引导">
+          <p><strong>欢迎。每天两条，慢慢读就好。</strong></p>
+          <p>读完点「今日读完」记一笔；喜欢的句子可以收藏、复制或生成分享卡；想法写进「今日随想」，只留在本机。</p>
+          <button class="btn ghost small" type="button" id="welcomeCloseBtn">知道了，开始阅读</button>
         </section>
 
         <div id="todayCards" class="cards" aria-live="polite">
@@ -77,13 +103,17 @@
 
         <div class="today-actions" id="todayActions" hidden>
           <button class="btn primary" id="markReadBtn" type="button">✓ 今日读完，打卡</button>
+          <button class="btn ghost" id="surpriseBtn" type="button" title="随机读一篇往期">🎲 随机一篇</button>
           <span class="today-hint" id="todayHint">读完两页，给今天留个记号。</span>
         </div>
 
         <section class="note-card" id="todayNoteCard" hidden>
           <div class="note-head">
             <label for="todayNote">今日随想</label>
-            <span class="note-status" id="noteStatus">仅保存在本机</span>
+            <span class="note-tools">
+              <span class="note-status" id="noteStatus">仅保存在本机</span>
+              <button type="button" class="link-btn" id="noteClearBtn">清空</button>
+            </span>
           </div>
           <textarea id="todayNote" rows="3" placeholder="一句话记下今天的一点触动……" maxlength="2000"></textarea>
           <div class="note-foot">
@@ -113,8 +143,17 @@
         <div class="archive-tools">
           <div class="search-box">
             <span class="search-icon" aria-hidden="true">⌕</span>
-            <input id="searchInput" type="search" placeholder="搜概念、原文或标签……" autocomplete="off" aria-label="搜索往期内容">
+            <input id="searchInput" type="search" placeholder="搜概念、原文或标签，多个词用空格分开……" autocomplete="off" aria-label="搜索往期内容">
+            <button type="button" class="search-clear" id="searchClearBtn" aria-label="清空搜索" hidden>✕</button>
           </div>
+          <div class="filter-row">
+            <div class="chips" id="statusChips" role="group" aria-label="按阅读状态筛选"></div>
+            <div class="filter-actions">
+              <button type="button" class="chip" id="sortBtn" aria-label="切换排序">最新在前 ↓</button>
+              <button type="button" class="chip" id="randomBtn" aria-label="随机打开一篇往期">随机一篇</button>
+            </div>
+          </div>
+          <p class="archive-count" id="archiveCount" aria-live="polite"></p>
           <div class="chips" id="tagChips" role="group" aria-label="按标签筛选"></div>
         </div>
 
@@ -130,6 +169,15 @@
         </section>
 
         <div class="stats-grid" id="statsGrid"></div>
+
+        <section class="panel heatmap-panel" id="heatmapPanel" aria-label="阅读热力图">
+          <div class="panel-head">
+            <h2>阅读热力</h2>
+            <span class="panel-count" id="heatmapCount"></span>
+          </div>
+          <div class="heatmap" id="heatmapGrid"></div>
+          <p class="heatmap-legend"><span>少</span><i class="heat-cell"></i><i class="heat-cell read"></i><i class="heat-cell read strong"></i><span>多 · 最近 8 周</span></p>
+        </section>
 
         <section class="panel weekly-panel" id="weeklyPanel" aria-label="本周回顾"></section>
 
@@ -167,17 +215,30 @@
             <span>离线缓存</span>
             <span class="muted small" id="offlineInfo">—</span>
           </div>
+          <div class="setting-row">
+            <span>内容更新</span>
+            <button type="button" class="btn ghost small" id="refreshBtn">立即检查更新</button>
+          </div>
         </section>
 
+        <details class="about-card">
+          <summary>键盘快捷键</summary>
+          <div class="about-body shortcut-list">
+            <p><kbd>/</kbd> 搜索往期 &nbsp; <kbd>t</kbd> 今日 &nbsp; <kbd>a</kbd> 往期 &nbsp; <kbd>m</kbd> 我的</p>
+            <p><kbd>←</kbd> <kbd>→</kbd> 阅读弹层里切换上一篇 / 下一篇 &nbsp; <kbd>Esc</kbd> 关闭弹层</p>
+          </div>
+        </details>
+
         <div class="mine-actions">
-          <button type="button" class="btn ghost" id="exportBtn">导出备份</button>
+          <button type="button" class="btn ghost" id="exportBtn">导出备份 (JSON)</button>
+          <button type="button" class="btn ghost" id="exportMdBtn">导出阅读手账 (Markdown)</button>
           <label class="btn ghost file-btn">导入备份<input type="file" id="importInput" accept="application/json,.json" hidden></label>
           <button type="button" class="btn danger" id="clearBtn">清除本机数据</button>
         </div>
 
         <footer class="page-footer">
           <strong>每日一思</strong> · 每天两页，慢慢读。<br>
-          内容来自公开仓库，打卡 / 收藏 / 笔记均不离开本机。v2.0
+          内容来自公开仓库，打卡 / 收藏 / 笔记均不离开本机。 <span id="appVersion">v3.1.0</span>
         </footer>
       </section>
     </main>
@@ -189,25 +250,36 @@
     </nav>
   </div>
 
-  <!-- 往期阅读弹层 -->
+  <!-- 阅读弹层 -->
   <div class="modal" id="readerModal" role="dialog" aria-modal="true" aria-labelledby="readerTitle" hidden>
-    <div class="modal-card" role="document">
+    <div class="modal-card" id="readerModalCard" role="document">
+      <div class="reader-progress" aria-hidden="true"><i id="readerProgress"></i></div>
       <div class="modal-head">
         <div>
-          <p class="eyebrow">往期阅读</p>
+          <p class="eyebrow">阅读</p>
           <h2 id="readerTitle"></h2>
           <p class="modal-meta" id="readerMeta"></p>
         </div>
         <button type="button" class="icon-btn" id="closeReaderBtn" aria-label="关闭阅读弹层">✕</button>
       </div>
       <div class="modal-actions">
+        <button type="button" class="btn ghost small" id="readerPrevBtn" aria-label="上一篇">← 上一篇</button>
+        <span class="reader-pos" id="readerPos" aria-hidden="true"></span>
+        <button type="button" class="btn ghost small" id="readerNextBtn" aria-label="下一篇">下一篇 →</button>
+        <span class="modal-spacer"></span>
+        <button type="button" class="step-btn" data-font-delta="-1" aria-label="减小字号">A-</button>
+        <button type="button" class="step-btn" data-font-delta="1" aria-label="增大字号">A+</button>
+      </div>
+      <div class="modal-actions modal-actions-main">
         <button type="button" class="btn primary small" id="readerReadBtn">✓ 这天读完了</button>
+        <button type="button" class="btn ghost small" id="readerLinkBtn">⧉ 复制本期链接</button>
       </div>
       <div id="readerBody" class="cards"></div>
     </div>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="srAnnounce" class="sr-only" aria-live="polite"></div>
 
   <noscript><p class="noscript">“每日一思”需要启用 JavaScript 才能读取每日内容。</p></noscript>
 

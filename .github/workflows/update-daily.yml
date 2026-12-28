@@ -51,6 +51,10 @@ jobs:
         run: |
           TODAY=$(date +%F)
           TARGET="${INPUT_DATE:-$TODAY}"
+          if ! [[ "$TARGET" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+            echo "日期格式不正确：$TARGET（需要 YYYY-MM-DD）" >&2
+            exit 1
+          fi
           EXISTING=$(python - <<'PY'
           import json
           try:
@@ -75,7 +79,11 @@ jobs:
 
       - name: Run generator unit tests
         if: steps.target.outputs.needed == 'true'
-        run: python -m pytest -q tests/test_generator.py
+        run: python -m pytest -q
+
+      - name: Frontend logic tests
+        if: steps.target.outputs.needed == 'true'
+        run: node --test tests/frontend/
 
       - name: Resolve generation mode
         if: steps.target.outputs.needed == 'true'
@@ -104,6 +112,7 @@ jobs:
         env:
           TARGET_DATE: ${{ steps.target.outputs.date }}
         run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/data.json docs/archive.json generator/history.json
@@ -112,5 +121,19 @@ jobs:
             exit 0
           fi
           git commit -m "chore(content): daily brief ${TARGET_DATE}"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          for attempt in 1 2 3; do
+            git fetch origin main
+            if ! git rebase origin/main; then
+              # 与远程内容冲突时，以本次刚生成的数据为准
+              git checkout --theirs -- docs/data.json docs/archive.json generator/history.json || true
+              git add docs/data.json docs/archive.json generator/history.json
+              GIT_EDITOR=true git rebase --continue
+            fi
+            if git push origin HEAD:main; then
+              echo "已推送（第 ${attempt} 次尝试）"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "推送失败：远程 main 持续更新或权限不足" >&2
+          exit 1

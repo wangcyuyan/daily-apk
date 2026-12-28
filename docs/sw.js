@@ -1,6 +1,7 @@
-// 每日一思 · Service Worker
-// 静态壳缓存优先；data.json / archive.json 网络优先、离线回退缓存（忽略时间戳查询串）
-const CACHE = 'daily-apk-v3';
+// 每日一思 · Service Worker v4
+// 静态壳：缓存优先 + 后台刷新；data.json / archive.json：网络优先（带超时）、离线回退缓存
+const CACHE = 'daily-apk-v4';
+const DATA_TIMEOUT_MS = 4000;
 const PRECACHE = [
   './',
   './index.html',
@@ -15,7 +16,7 @@ const PRECACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
+      .then((cache) => Promise.allSettled(PRECACHE.map((url) => cache.add(url))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -32,6 +33,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 function cacheKey(url) {
   return new URL(url.pathname, url.origin).href;
 }
@@ -41,11 +46,21 @@ function isDataRequest(url) {
   return file === 'data.json' || file === 'archive.json';
 }
 
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 async function networkFirst(request, url) {
   const cache = await caches.open(CACHE);
   const key = cacheKey(url);
   try {
-    const response = await fetch(request);
+    const response = await withTimeout(fetch(request), DATA_TIMEOUT_MS);
     if (response && response.ok) {
       await cache.put(key, response.clone());
     }
@@ -55,20 +70,22 @@ async function networkFirst(request, url) {
     if (cached) return cached;
     return new Response(
       JSON.stringify({ error: 'offline', message: '离线且没有可用缓存' }),
-      { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } },
+      { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } },
     );
   }
 }
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request, { ignoreSearch: true });
+  const cached = await cache.match(cacheKey(new URL(request.url)), { ignoreSearch: true });
+  const refresh = fetch(request).then((response) => {
+    if (response && response.ok) return cache.put(cacheKey(new URL(request.url)), response.clone()).then(() => response);
+    return response;
+  }).catch(() => null);
   if (cached) return cached;
-  const response = await fetch(request);
-  if (response && response.ok) {
-    await cache.put(request, response.clone());
-  }
-  return response;
+  const response = await refresh;
+  if (response) return response;
+  return new Response('离线且没有可用缓存', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 
 self.addEventListener('fetch', (event) => {
@@ -84,10 +101,18 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cache = await caches.open(CACHE);
-        return (await cache.match('./index.html')) || (await cache.match('./')) || Response.error();
-      }),
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put(cacheKey(url), copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cache = await caches.open(CACHE);
+          return (await cache.match('./index.html')) || (await cache.match('./')) || Response.error();
+        }),
     );
     return;
   }

@@ -901,3 +901,87 @@ img { max-width: 100%; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* ---------- v3.1 新增 ---------- */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.hero-meta { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--muted); }
+.welcome-card {
+  display: grid; gap: 0.5rem; margin: 0 0 1rem; padding: 1rem 1.15rem;
+  border-radius: var(--radius-md); background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  color: var(--accent-ink);
+}
+.welcome-card p { margin: 0; font-size: 0.88rem; line-height: 1.75; }
+.welcome-card .btn { justify-self: start; }
+.note-tools { display: inline-flex; align-items: center; gap: 0.6rem; }
+.today-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.filter-actions { display: flex; flex-wrap: wrap; gap: 0.42rem; }
+.search-clear {
+  border: none; background: transparent; color: var(--muted); height: 100%;
+  padding: 0 0.4rem; font-size: 0.8rem; line-height: 1; cursor: pointer;
+}
+.search-clear:hover { color: var(--ink); }
+.archive-count { margin: 0; font-size: 0.78rem; color: var(--muted); }
+.month-heading {
+  margin: 0.6rem 0 0.1rem; font-family: var(--serif); font-size: 0.95rem;
+  font-weight: 800; letter-spacing: 0.04em; color: var(--ink-2);
+}
+mark.hl {
+  background: color-mix(in srgb, var(--gold) 42%, transparent);
+  color: inherit; border-radius: 3px; padding: 0 0.08em;
+}
+.mini-tag.ghost { background: transparent; border: 1px dashed var(--line); color: var(--muted); }
+.card-meta .reading-mini { margin-left: auto; font-size: 0.72rem; color: var(--muted); }
+.insight-block { margin-top: 0.7rem; }
+.panel-tools { display: inline-flex; align-items: center; gap: 0.6rem; }
+.week-progress {
+  height: 0.35rem; border-radius: 999px; background: var(--surface-3);
+  overflow: hidden; margin: 0 0 0.6rem;
+}
+.week-progress i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.3s ease; }
+.heatmap { display: flex; gap: 0.3rem; overflow-x: auto; padding: 0.15rem 0 0.3rem; }
+.heat-col { display: grid; gap: 0.22rem; }
+i.heat-cell {
+  display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 4px;
+  background: var(--surface-3); border: 1px solid var(--line);
+}
+i.heat-cell.read { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+i.heat-cell.read.strong { background: var(--accent); }
+i.heat-cell.future { opacity: 0.28; }
+i.heat-cell.today { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; }
+.heatmap-legend { display: flex; align-items: center; gap: 0.35rem; margin: 0.35rem 0 0; font-size: 0.72rem; color: var(--muted); }
+.shortcut-list kbd {
+  font-family: var(--sans); font-size: 0.75rem; padding: 0.05rem 0.4rem;
+  border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 6px;
+  background: var(--surface-2); color: var(--ink-2);
+}
+
+/* 阅读弹层新控件 */
+.reader-progress {
+  position: sticky; top: 0; z-index: 3; height: 4px; overflow: hidden;
+  margin: -1.15rem -1.1rem 0.6rem; background: var(--surface-3);
+}
+.reader-progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.12s linear; }
+.modal-actions { gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.modal-spacer { flex: 1 1 auto; }
+.modal-actions-main { justify-content: flex-start; gap: 0.55rem; }
+.reader-pos { font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+
+/* 轻提示支持“撤销”按钮 */
+.toast { display: flex; align-items: center; justify-content: center; gap: 0.65rem; }
+.toast.show { pointer-events: auto; }
+.toast-action {
+  border: 1px solid currentColor; background: transparent; color: inherit;
+  border-radius: 999px; padding: 0.12rem 0.65rem; font-size: 0.78rem; font-weight: 700; white-space: nowrap;
+}
+.toast-action:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+
+@media (max-width: 520px) {
+  .filter-row { align-items: flex-start; }
+  .modal-actions { justify-content: flex-start; }
+  .reader-pos { order: 3; }
+}

@@ -25,14 +25,16 @@
 
 | 模块 | 能力 |
 | --- | --- |
-| 今日 | 两张主题卡片（心理 / 毛选）；主题、字号、日/夜模式 |
-| 打卡 | 一键“读完”，显示连续天数与本周进度 |
-| 每日一问 | 记录当天想法，自动保存在本地 |
-| 往期 | 按日期倒序列表、全文搜索、标签筛选、上一条 / 下一条阅读 |
-| 我的 | 阅读统计、7 天周回顾、收藏列表、笔记列表 |
-| 分享 | 纯原生 Canvas 绘制 720×1000 分享长图，不依赖第三方服务 |
-| 数据 | localStorage 本地保存；支持导出 JSON 备份与导入恢复 |
-| 离线 | PWA manifest、Service Worker 缓存、离线横幅、手动重试 |
+| 今日 | 两张主题卡片（心理 / 毛选）；本周进度、阅读时长、洞察块；日/夜模式、三档字号 |
+| 打卡 | 一键“读完”（可撤销），显示连续天数与本周进度 |
+| 每日一问 | 防抖自动保存在本地，支持 Ctrl/Cmd+Enter、清空（可撤销） |
+| 往期 | 按月分组、全文检索 + 关键词高亮、状态筛选（未读/已收藏）、时间排序、上一条 / 下一条阅读 |
+| 阅读弹层 | 进度条、上一期 / 下一期、位置指示、A-/A+ 字号、复制分享链接 |
+| 我的 | 6 项统计、8 周热力图、周回顾（可复制 Markdown）、收藏、笔记、手账导出 |
+| 分享 | Canvas 1080 长图；复制带链接的文案；任何日期都能生成 `#read=日期` 分享链接 |
+| 数据 | localStorage 本地保存；JSON 备份导出/导入（校验 + 合并去重）；Markdown 手账导出 |
+| 离线 | PWA manifest、Service Worker v4（数据请求 4s 超时回退）、离线横幅、手动检查更新 |
+| 无障碍 | 键盘快捷键（`/` 搜索、`t/a/m` 切页、`←/→` 翻篇、`Esc` 关闭）、`aria-live` 播报、焦点归还 |
 
 > 所有个人数据（打卡、收藏、笔记）只保存在当前浏览器/设备的 `localStorage`，不会上传到任何服务器。
 
@@ -104,6 +106,10 @@ python -m pytest -q
 
 # 前端纯逻辑（无浏览器依赖）
 node --test tests/frontend/
+
+# 语法与数据检查
+node --check docs/core.js && node --check docs/app.js && node --check docs/sw.js
+python generator/validate_data.py docs/data.json --archive docs/archive.json
 ```
 
 ## 自动化部署
@@ -125,6 +131,8 @@ node --test tests/frontend/
   - `date`：可选补跑指定日期 `YYYY-MM-DD`。
 - **实时刷新**：页面打开时每 5 分钟、以及切回前台/网络恢复时自动拉取最新的 `data.json` 和 `archive.json`，内容有变化才重绘；正在输入笔记时不打断。
 - **测试前置**：每次生成前先跑 `pytest`，生成后再跑数据校验；校验失败不会覆盖线上旧数据。
+- **推送兜底**：提交前先 `fetch` + `rebase`，内容文件冲突时以本次生成结果为准；`push` 失败自动重试 3 次。
+- **日期保护**：手动补跑会校验日期格式（`YYYY-MM-DD`）。
 - **权限**：工作流自带 `contents: write`，使用仓库默认 `GITHUB_TOKEN` 提交，无需额外配置 PAT。
 - **可选 Secrets**：`LLM_API_KEY`；可选 Variables：`LLM_BASE_URL`、`LLM_MODEL`。
 
@@ -166,6 +174,8 @@ daily-apk/
 │   ├── core.js                 # 纯函数：日期/统计/搜索/分享文案
 │   ├── app.js                  # 状态管理 + 渲染 + 交互 + 导入导出
 │   ├── sw.js / manifest.json   # 离线与可安装
+│   ├── robots.txt / sitemap.xml# 搜索引擎收录
+│   ├── ITERATIONS.md           # 101 项迭代记录
 │   ├── data.json               # 今日内容
 │   ├── archive.json            # 往期归档
 │   └── icon-192.png / icon-512.png

@@ -175,7 +175,9 @@
   }
 
   function filterEntries(entries, query, tag) {
-    const q = String(query || '').trim().toLowerCase();
+    const parsed = parseQuery(query);
+    const q = parsed.text.toLowerCase();
+    const wanted = parsed.tags.map((t) => t.toLowerCase());
     const wantedTag = tag && tag !== '全部' ? tag : '';
     return (Array.isArray(entries) ? entries : [])
       .slice()
@@ -186,13 +188,16 @@
           card.title, card.content || '', card.excerpt || '', card.plain,
           card.action, card.question, card.source, ...(card.tags || []),
         ])].join(' ').toLowerCase();
-        const matchesQuery = !q || haystack.includes(q);
+        const words = q ? q.split(/\s+/).filter(Boolean) : [];
+        const matchesWords = words.every((w) => haystack.includes(w));
+        const tagsAll = cards.flatMap((card) => (card.tags || []).map((t) => t.toLowerCase()));
+        const matchesQueryTags = wanted.every((w) => tagsAll.includes(w));
         const matchesTag = !wantedTag || cards.some((card) => (card.tags || []).includes(wantedTag));
-        return matchesQuery && matchesTag;
+        return matchesWords && matchesQueryTags && matchesTag;
       });
   }
 
-  function buildShareText(entry, kind) {
+  function buildShareText(entry, kind, url) {
     const card = entry && entry[kind];
     if (!card) return '';
     const quote = kind === 'psychology' ? card.content : card.excerpt;
@@ -205,6 +210,7 @@
       `今日一用：${card.action}`,
       `想一想：${card.question}`,
       card.source ? `出处：${card.source}` : '',
+      url ? `阅读本期：${url}` : '',
       `—— ${entry.date} · 每日一思`,
     ].filter((line, i, arr) => line || (i > 0 && arr[i - 1])).join('\n').trim();
   }
@@ -215,9 +221,331 @@
     return '本地精选库';
   }
 
+  // ---------- 搜索 / 高亮 ----------
+  function escapeRegExp(value) {
+    return String(value == null ? '' : value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function parseQuery(query) {
+    const raw = String(query == null ? '' : query).trim();
+    const tags = [];
+    const words = [];
+    raw.split(/\s+/).filter(Boolean).forEach((token) => {
+      if (token.charAt(0) === '#' && token.length > 1) tags.push(token.slice(1));
+      else words.push(token);
+    });
+    return { raw, text: words.join(' '), words, tags };
+  }
+
+  function highlightSegments(text, query) {
+    const source = String(text == null ? '' : text);
+    const parsed = parseQuery(query);
+    const terms = [...parsed.words, ...parsed.tags.map((t) => `#${t}`), ...parsed.tags]
+      .filter(Boolean)
+      .sort((a, b) => b.length - a.length);
+    if (!terms.length || !source) return [{ text: source, hit: false }];
+    const re = new RegExp(terms.map(escapeRegExp).join('|'), 'gi');
+    const segments = [];
+    let last = 0;
+    let match;
+    while ((match = re.exec(source)) !== null) {
+      if (match.index > last) segments.push({ text: source.slice(last, match.index), hit: false });
+      segments.push({ text: match[0], hit: true });
+      last = match.index + match[0].length;
+      if (match[0].length === 0) re.lastIndex += 1;
+    }
+    if (last < source.length) segments.push({ text: source.slice(last), hit: false });
+    return segments.length ? segments : [{ text: source, hit: false }];
+  }
+
+  function entryFields(entry) {
+    const cards = [entry.psychology, entry.mao];
+    return [entry.date, ...cards.flatMap((card) => [
+      card.title, card.content || '', card.excerpt || '', card.plain,
+      card.action, card.question, card.source, ...(card.tags || []),
+    ])].join(' ');
+  }
+
+  function searchEntries(entries, options) {
+    const opts = options || {};
+    const readSet = opts.readDates instanceof Set
+      ? opts.readDates
+      : new Set(Array.isArray(opts.readDates) ? opts.readDates : []);
+    const favorites = opts.favorites && typeof opts.favorites === 'object' ? opts.favorites : {};
+    const status = ['all', 'unread', 'fav'].includes(opts.status) ? opts.status : 'all';
+    const sort = opts.sort === 'old' ? 'old' : 'new';
+    let list = filterEntries(entries, opts.query, opts.tag);
+    if (opts.month) list = list.filter((entry) => entry.date.startsWith(`${opts.month}-`));
+    if (status === 'unread') list = list.filter((entry) => !readSet.has(entry.date));
+    if (status === 'fav') {
+      list = list.filter((entry) => favorites[`${entry.date}:psychology`] || favorites[`${entry.date}:mao`]);
+    }
+    if (sort === 'old') list = list.slice().reverse();
+    return list;
+  }
+
+  function truncateText(text, max) {
+    const value = String(text == null ? '' : text);
+    const limit = Math.max(1, Number(max) || 60);
+    return value.length > limit ? value.slice(0, limit - 1) + '…' : value;
+  }
+
+  // ---------- 统计 / 元信息 ----------
+  function readingMinutes(entry) {
+    const cards = entry ? [entry.psychology, entry.mao].filter(Boolean) : [];
+    const text = cards.map((card) => [
+      card.title, card.content || '', card.excerpt || '', card.plain,
+      card.action, card.question, card.insight || '',
+    ].join(' ')).join(' ');
+    const chars = text.replace(/\s+/g, '').length;
+    return Math.max(1, Math.round(chars / 300));
+  }
+
+  function readingLabel(entry) {
+    return `约 ${readingMinutes(entry)} 分钟`;
+  }
+
+  function calcLongestStreak(readDates) {
+    const dates = (Array.isArray(readDates) ? readDates : [])
+      .filter(validDate)
+      .filter((d, i, arr) => arr.indexOf(d) === i)
+      .sort();
+    let best = 0;
+    let run = 0;
+    let prev = '';
+    dates.forEach((date) => {
+      run = prev && addDays(prev, 1) === date ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = date;
+    });
+    return best;
+  }
+
+  function weekProgress(readDates, today) {
+    const day = validDate(today) ? today : todayISO();
+    const set = new Set(Array.isArray(readDates) ? readDates : []);
+    const week = weekDates(day);
+    return {
+      daysRead: week.filter((d) => set.has(d)).length,
+      total: 7,
+      streak: calcStreak(readDates, day),
+      longest: calcLongestStreak(readDates),
+      todayRead: set.has(day),
+    };
+  }
+
+  function buildHeatmap(readDates, today, weeks = 8) {
+    const day = validDate(today) ? today : todayISO();
+    const set = new Set(Array.isArray(readDates) ? readDates : []);
+    const week = weekDates(day);
+    const end = week[6];
+    const span = Math.max(1, Math.min(26, Math.round(Number(weeks) || 8)));
+    const start = addDays(end, -(span * 7 - 1));
+    const columns = [];
+    for (let w = 0; w < span; w += 1) {
+      const column = [];
+      for (let d = 0; d < 7; d += 1) {
+        const date = addDays(start, w * 7 + d);
+        column.push({ date, read: set.has(date), future: date > day });
+      }
+      columns.push(column);
+    }
+    return { start, end, weeks: span, columns };
+  }
+
+  function entryNeighbors(entries, date) {
+    const list = (Array.isArray(entries) ? entries : [])
+      .filter((entry) => entry && validDate(entry.date))
+      .slice()
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const index = list.findIndex((entry) => entry.date === date);
+    if (index < 0) return { prev: null, next: null, index: 0, total: list.length };
+    return {
+      prev: index > 0 ? list[index - 1].date : null,
+      next: index < list.length - 1 ? list[index + 1].date : null,
+      index: index + 1,
+      total: list.length,
+    };
+  }
+
+  function pickRandomEntry(entries, excludeDate, rand) {
+    const list = (Array.isArray(entries) ? entries : []).filter((entry) => entry && validDate(entry.date));
+    if (!list.length) return null;
+    const pool = list.length > 1 && excludeDate ? list.filter((entry) => entry.date !== excludeDate) : list;
+    const r = typeof rand === 'function' ? Number(rand()) : Math.random();
+    const index = Math.min(pool.length - 1, Math.max(0, Math.floor((Number.isFinite(r) ? r : 0) * pool.length)));
+    return pool[index];
+  }
+
+  // ---------- 路由（hash 深链接） ----------
+  function parseRoute(hash) {
+    const raw = String(hash == null ? '' : hash).replace(/^#/, '');
+    const cut = raw.indexOf('?');
+    const path = cut >= 0 ? raw.slice(0, cut) : raw;
+    const params = {};
+    if (cut >= 0) {
+      raw.slice(cut + 1).split('&').filter(Boolean).forEach((pair) => {
+        const eq = pair.indexOf('=');
+        const key = eq >= 0 ? pair.slice(0, eq) : pair;
+        const value = eq >= 0 ? pair.slice(eq + 1) : '';
+        try { params[decodeURIComponent(key)] = decodeURIComponent(value); } catch (e) { params[key] = value; }
+      });
+    }
+    if (path.indexOf('read=') === 0) {
+      let date = path.slice(5);
+      try { date = decodeURIComponent(date); } catch (e) { /* keep raw */ }
+      return { name: 'read', date, params };
+    }
+    if (path === 'archive') return { name: 'archive', params };
+    if (path === 'mine') return { name: 'mine', params };
+    return { name: 'today', params };
+  }
+
+  function buildRoute(route) {
+    const r = route && typeof route === 'object' ? route : { name: 'today' };
+    if (r.name === 'read' && validDate(r.date)) return `#read=${r.date}`;
+    if (r.name === 'archive' || r.name === 'mine') {
+      const params = r.params || {};
+      const qs = Object.keys(params)
+        .filter((key) => params[key] != null && params[key] !== '' && params[key] !== 'all' && params[key] !== '全部' && key !== 'sort')
+        .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`);
+      if (r.name === 'archive' && params.sort === 'old') qs.push('sort=old');
+      return `#${r.name}${qs.length ? '?' + qs.join('&') : ''}`;
+    }
+    return '#today';
+  }
+
+  // ---------- 备份 / 导出 ----------
+  function normalizeBackup(payload) {
+    if (!payload || typeof payload !== 'object') return { ok: false, error: '备份文件不是有效的 JSON 对象' };
+    if (payload.app !== 'daily-apk') return { ok: false, error: '不是每日一思的备份文件' };
+    const skipped = { reads: 0, favs: 0, notes: 0 };
+    const readDates = [];
+    const favorites = {};
+    const notes = {};
+    (Array.isArray(payload.readDates) ? payload.readDates : []).forEach((date) => {
+      if (validDate(date)) { if (!readDates.includes(date)) readDates.push(date); }
+      else skipped.reads += 1;
+    });
+    const rawFavs = payload.favorites && typeof payload.favorites === 'object' && !Array.isArray(payload.favorites) ? payload.favorites : {};
+    Object.entries(rawFavs).forEach(([, fav]) => {
+      if (fav && typeof fav === 'object' && validDate(fav.date) && ['psychology', 'mao'].includes(fav.kind) && typeof fav.title === 'string') {
+        const key = `${fav.date}:${fav.kind}`;
+        favorites[key] = { date: fav.date, kind: fav.kind, title: String(fav.title).slice(0, 120), savedAt: typeof fav.savedAt === 'string' ? fav.savedAt : '' };
+      } else skipped.favs += 1;
+    });
+    const rawNotes = payload.notes && typeof payload.notes === 'object' && !Array.isArray(payload.notes) ? payload.notes : {};
+    Object.entries(rawNotes).forEach(([, note]) => {
+      if (note && typeof note === 'object' && validDate(note.date) && typeof note.text === 'string' && note.text.trim()) {
+        notes[note.date] = { date: note.date, text: note.text.slice(0, 2000), updatedAt: typeof note.updatedAt === 'string' ? note.updatedAt : '' };
+      } else skipped.notes += 1;
+    });
+    return { ok: true, data: { readDates, favorites, notes }, skipped };
+  }
+
+  function mergeUserData(current, incoming) {
+    const cur = current || {};
+    const inc = incoming || {};
+    const readSet = new Set(Array.isArray(cur.readDates) ? cur.readDates.filter(validDate) : []);
+    const favorites = Object.assign({}, cur.favorites || {});
+    const notes = Object.assign({}, cur.notes || {});
+    const added = { reads: 0, favs: 0, notes: 0 };
+    const updated = { notes: 0 };
+    (Array.isArray(inc.readDates) ? inc.readDates : []).forEach((date) => {
+      if (validDate(date) && !readSet.has(date)) { readSet.add(date); added.reads += 1; }
+    });
+    Object.entries(inc.favorites || {}).forEach(([key, fav]) => {
+      if (!fav || !validDate(fav.date) || !['psychology', 'mao'].includes(fav.kind)) return;
+      const k = `${fav.date}:${fav.kind}`;
+      if (!favorites[k]) added.favs += 1;
+      else if (String(fav.savedAt || '') <= String(favorites[k].savedAt || '')) return;
+      favorites[k] = { date: fav.date, kind: fav.kind, title: String(fav.title || ''), savedAt: fav.savedAt || '' };
+    });
+    Object.entries(inc.notes || {}).forEach(([, note]) => {
+      if (!note || !validDate(note.date) || typeof note.text !== 'string' || !note.text.trim()) return;
+      const next = { date: note.date, text: note.text.slice(0, 2000), updatedAt: note.updatedAt || '' };
+      const prev = notes[note.date];
+      if (!prev) added.notes += 1;
+      else if (String(next.updatedAt || '') <= String(prev.updatedAt || '') || prev.text === next.text) return;
+      else updated.notes += 1;
+      notes[note.date] = next;
+    });
+    return {
+      data: { readDates: Array.from(readSet).sort(), favorites, notes },
+      added,
+      updated,
+    };
+  }
+
+  function buildMarkdownExport(payload, entries) {
+    const data = payload || {};
+    const byDate = new Map((Array.isArray(entries) ? entries : []).map((entry) => [entry.date, entry]));
+    const lines = ['# 每日一思 · 阅读手账', '', `> 导出日期：${todayISO()}`, ''];
+    const readDates = Array.isArray(data.readDates) ? data.readDates.filter(validDate).slice().sort().reverse() : [];
+    lines.push(`已读天数：${readDates.length} 天 · 最长连续：${calcLongestStreak(readDates)} 天`, '');
+    const favorites = data.favorites && typeof data.favorites === 'object' ? Object.values(data.favorites) : [];
+    lines.push('## 收藏', '');
+    if (!favorites.length) lines.push('（还没有收藏）', '');
+    favorites
+      .filter((fav) => fav && validDate(fav.date) && ['psychology', 'mao'].includes(fav.kind))
+      .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))
+      .forEach((fav) => {
+        const entry = byDate.get(fav.date);
+        const card = entry && entry[fav.kind];
+        lines.push(`### ${fav.date} · ${KIND_LABEL[fav.kind]} · ${(card && card.title) || fav.title || '收藏'}`, '');
+        const quote = card ? (fav.kind === 'psychology' ? card.content : card.excerpt) : '';
+        if (quote) lines.push(`> ${quote}`, '');
+        if (card) {
+          lines.push(`- 大白话：${card.plain}`);
+          lines.push(`- 今日一用：${card.action}`);
+          lines.push(`- 想一想：${card.question}`);
+          lines.push('');
+        }
+      });
+    const notes = Object.values(data.notes || {})
+      .filter((note) => note && validDate(note.date) && String(note.text || '').trim())
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    lines.push('## 打卡记录', '');
+    lines.push(readDates.length ? readDates.map((date) => `- ${date}`).join('\n') : '（还没有打卡）', '');
+    lines.push('## 笔记', '');
+    if (!notes.length) lines.push('（还没有笔记）');
+    notes.forEach((note) => {
+      lines.push(`### ${note.date} · ${weekdayCN(note.date)}`, '', note.text, '');
+    });
+    return lines.join('\n').trim() + '\n';
+  }
+
+  function buildWeeklyMarkdown(review) {
+    if (!review) return '';
+    const lines = [
+      `# 本周回顾（${shortDate(review.weekStart)} — ${shortDate(review.weekEnd)}）`,
+      '',
+      `已读 ${review.daysRead} / 7 天 · 收藏 ${review.favoritesCount} 条 · 笔记 ${review.notes.length} 篇`,
+      '',
+    ];
+    if (review.topTags && review.topTags.length) {
+      lines.push(`常读主题：${review.topTags.map((t) => `${t.tag} ×${t.count}`).join('、')}`, '');
+    }
+    if (review.entries && review.entries.length) {
+      lines.push('本周内容：', '');
+      review.entries.forEach((entry) => {
+        lines.push(`- ${shortDate(entry.date)} · ${entry.psychology.title} / ${entry.mao.title}`);
+      });
+      lines.push('');
+    }
+    (review.notes || []).forEach((note) => {
+      lines.push(`> ${shortDate(note.date)}：${note.text}`);
+    });
+    return lines.join('\n').trim() + '\n';
+  }
+
   return {
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
-    buildWeeklyReview, getAllTags, filterEntries, buildShareText, sourceLabel,
+    buildHeatmap, buildMarkdownExport, buildRoute, buildShareText, buildWeeklyMarkdown,
+    buildWeeklyReview, calcLongestStreak, entryNeighbors, escapeRegExp, filterEntries,
+    getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
+    pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
+    weekProgress,
   };
 });

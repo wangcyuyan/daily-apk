@@ -1,13 +1,18 @@
 {
-  "name": "毛选",
-  "short_name": "毛选",
-  "description": "每天两条：一条心理哲学，一条毛选精选。读一点，想一下，用一次。支持离线阅读、往期检索、打卡、收藏与笔记。",
+  "name": "每日一思 · 心理哲学与毛选",
+  "short_name": "每日一思",
+  "description": "每天两条：一条心理哲学，一条毛选精选。读一点，想一下，用一次。支持离线阅读、全文检索、打卡、收藏、笔记与备份。",
   "lang": "zh-CN",
   "dir": "ltr",
   "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "prefer_related_applications": false,
   "background_color": "#f4efe4",
   "theme_color": "#1b7a66",
   "orientation": "portrait",
@@ -31,6 +36,19 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "今日两页",
+      "short_name": "今日",
+      "description": "回到今天的心理哲学与毛选精选",
+      "url": "./index.html#today",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
     {
       "name": "翻往期",
       "short_name": "往期",
