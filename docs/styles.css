@@ -1374,3 +1374,17 @@ html[data-theme="dark"][data-skin="slate"] {
   a { color: inherit; text-decoration: none; }
   .card-tools { display: none !important; }
 }
+
+/* v13.0.0 日历：今日一用完成标记 */
+.cal-cell.done { position: relative; }
+.cal-cell.done::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--mao);
+}

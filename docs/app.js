@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '12.9.0';
+  const APP_VERSION = '13.0.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1847,17 +1847,20 @@
     state.calendarMonth = `${cal.year}-${Core.pad2(cal.month + 1)}`;
     label.textContent = cal.label;
     const count = $('#calendarCount');
-    if (count) count.textContent = `本月已读 ${cal.readDays} 天`;
+    let doneDays = 0;
+    cal.weeks.forEach((week) => week.forEach((cell) => { if (cell.inMonth && state.done[cell.date]) doneDays += 1; }));
+    if (count) count.textContent = `本月已读 ${cal.readDays} 天${doneDays ? ` · 一用 ${doneDays} 天` : ''}`;
     grid.replaceChildren();
     ['一', '二', '三', '四', '五', '六', '日'].forEach((d) => grid.appendChild(node('span', 'cal-weekday', d)));
     cal.weeks.forEach((week) => week.forEach((cell) => {
       if (!cell.inMonth) { grid.appendChild(node('span', 'cal-cell out')); return; }
       const entry = getEntry(cell.date);
-      const cls = `cal-cell${cell.isRead ? ' read' : ''}${cell.isToday ? ' today' : ''}${cell.isFuture ? ' future' : ''}`;
+      const isDone = Boolean(state.done[cell.date]);
+      const cls = `cal-cell${cell.isRead ? ' read' : ''}${cell.isToday ? ' today' : ''}${cell.isFuture ? ' future' : ''}${isDone ? ' done' : ''}`;
       const el = entry
         ? makeButton(cls, String(cell.day), {
           'data-open-reader': cell.date,
-          'aria-label': `${cell.date}${cell.isRead ? '，已读' : '，未读'}，点击阅读`,
+          'aria-label': `${cell.date}${cell.isRead ? '，已读' : '，未读'}${isDone ? '，今日一用已完成' : ''}，点击阅读`,
         })
         : node('span', cls, String(cell.day));
       grid.appendChild(el);
