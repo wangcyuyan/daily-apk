@@ -25,13 +25,14 @@
     excerpts: 'dfh:excerpts',
     skin: 'dfh:skin',
     fontFamily: 'dfh:fontFamily',
+    lastRead: 'dfh:lastRead',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '8.6.0';
+  const APP_VERSION = '8.7.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -70,6 +71,7 @@
     searchHistory: [],
     readerPositions: {},
     readerNavBase: '',
+    lastRead: null,
     reminder: { enabled: false, time: '08:00' },
     reminderLast: '',
     theme: 'light',
@@ -119,6 +121,8 @@
     state.searchHistory = Core.addSearchHistory(storageGet(KEYS.history, []), '', 8);
     const positions = storageGet(KEYS.readerPos, {});
     state.readerPositions = positions && typeof positions === 'object' && !Array.isArray(positions) ? positions : {};
+    const lastRaw = storageGet(KEYS.lastRead, null);
+    state.lastRead = lastRaw && Core.validDate(lastRaw.date) ? { date: lastRaw.date, ts: String(lastRaw.ts || '') } : null;
     const reminder = storageGet(KEYS.reminder, null);
     state.reminder = Core.normalizeReminder(reminder);
     state.reminderLast = String(storageGet(KEYS.reminderLast, '') || '');
@@ -580,6 +584,13 @@
     }
 
     cardsEl.replaceChildren(renderCard(data, 'psychology'), renderCard(data, 'mao'));
+    const resumeBtn = $('#resumeBtn');
+    if (resumeBtn) {
+      const last = state.lastRead;
+      const show = !!(last && last.date && last.date !== data.date && state.archive.some((entry) => entry.date === last.date));
+      resumeBtn.hidden = !show;
+      if (show) resumeBtn.textContent = `继续上次阅读 · ${Core.shortDate(last.date)}`;
+    }
     actionsEl.hidden = false;
     noteCard.hidden = false;
     updateTodayReadButton();
@@ -1065,6 +1076,8 @@
       state.readerReturnRoute = opts.keepReturn === false ? '#today' : currentRouteString();
     }
     state.readerDate = date;
+    state.lastRead = { date, ts: new Date().toISOString() };
+    storageSet(KEYS.lastRead, state.lastRead);
     $('#readerTitle').textContent = Core.longDate(date);
     const neighbor = Core.entryNeighbors(state.archive, date);
     $('#readerMeta').textContent = `${Core.sourceLabel(entry.source)} · ${Core.readingLabel(entry)} · ${neighbor.index || 1}/${neighbor.total || 1}`;
@@ -2487,6 +2500,11 @@
       setReaderProgress(max > 0 ? readerScroll.scrollTop / max : 0);
       window.clearTimeout(readerPosTimer);
       readerPosTimer = window.setTimeout(saveReaderPosition, 300);
+    });
+
+    const resumeBtn = $('#resumeBtn');
+    if (resumeBtn) resumeBtn.addEventListener('click', () => {
+      if (state.lastRead && state.lastRead.date) openReader(state.lastRead.date);
     });
 
     document.addEventListener('keydown', (e) => {
