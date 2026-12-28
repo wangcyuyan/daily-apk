@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '13.5.0';
+  const APP_VERSION = '13.6.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1626,7 +1626,7 @@
       meta.appendChild(node('span', `tag-badge small ${fav.kind}`, Core.KIND_LABEL[fav.kind]));
       meta.appendChild(node('span', 'saved-date', fav.date));
       main.appendChild(meta);
-      main.appendChild(node('strong', 'saved-title', fav.title || '已收藏'));
+      appendHighlighted(main, 'strong', 'saved-title', fav.title || '已收藏', state.mineQuery || '');
       row.appendChild(main);
       const actions = node('div', 'saved-actions');
       if (getEntry(fav.date)) {
@@ -1657,7 +1657,7 @@
       const meta = node('div', 'saved-meta');
       meta.appendChild(node('span', 'tag-badge small neutral', Core.longDate(note.date)));
       main.appendChild(meta);
-      main.appendChild(node('p', 'note-text', note.text));
+      appendHighlighted(main, 'p', 'note-text', note.text, state.mineQuery || '');
       row.appendChild(main);
       const actions = node('div', 'saved-actions');
       if (getEntry(note.date)) actions.appendChild(makeButton('link-btn', '查看当日', { 'data-open-reader': note.date }));
@@ -1912,7 +1912,7 @@
     items.forEach((item) => {
       const index = state.excerpts.indexOf(item);
       const row = node('div', 'excerpt-row');
-      row.appendChild(node('blockquote', 'excerpt-text', item.text));
+      appendHighlighted(row, 'blockquote', 'excerpt-text', item.text, state.mineQuery || '');
       const meta = node('div', 'excerpt-meta');
       meta.appendChild(node('span', 'excerpt-from', item.from || '未注明出处'));
       if (item.date) {
