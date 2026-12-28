@@ -35,7 +35,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '10.1.0';
+  const APP_VERSION = '10.2.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -1524,6 +1524,7 @@
     const tools = node('div', 'panel-tools');
     tools.appendChild(node('span', 'panel-count', `${report.month} · ${report.daysInMonth} 天`));
     tools.appendChild(makeButton('link-btn', '复制', { 'data-action': 'copy-monthly', 'aria-label': '复制本月回顾 Markdown' }));
+    tools.appendChild(makeButton('link-btn', '存图', { 'data-action': 'share-monthly', 'aria-label': '生成本月回顾分享图' }));
     head.appendChild(tools);
     panel.appendChild(head);
 
@@ -1803,6 +1804,86 @@
   }
 
   // ---------- 每周回顾分享图（v8.0.0） ----------
+  async function shareMonthlyCard(report) {
+    if (!report) return;
+    try {
+      const W = 1080, pad = 90, maxW = W - pad * 2;
+      const sans = '"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
+      const measure = document.createElement('canvas').getContext('2d');
+      measure.font = `30px ${sans}`;
+      const entryLines = [];
+      report.entries.slice(0, 8).forEach((entry) => {
+        const line = `${Core.shortDate(entry.date)}  ${entry.psychology.title} / ${entry.mao.title}`;
+        fitLines(measure, line, maxW, 1).forEach((l) => entryLines.push(l));
+      });
+      const tagLine = report.topTags.length ? `常读主题：${report.topTags.map((t) => `${t.tag} ×${t.count}`).join('、')}` : '';
+      const H = 660 + entryLines.length * 48 + (tagLine ? 54 : 0) + 120;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#fbf7ee');
+      bg.addColorStop(1, '#efe6d5');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#1b7a66';
+      ctx.fillRect(0, 0, W, 14);
+      ctx.strokeStyle = 'rgba(31,28,24,.12)';
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, 26, 40, W - 52, H - 80, 32);
+      ctx.stroke();
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
+      let y = 112;
+      ctx.fillStyle = '#2c2924';
+      ctx.font = `bold 34px ${sans}`;
+      ctx.fillText('每日一思', pad, y);
+      ctx.fillStyle = '#8a7f70';
+      ctx.font = `28px ${sans}`;
+      ctx.fillText('本月回顾', pad + 172, y + 5);
+      ctx.textAlign = 'right';
+      ctx.fillText(`${report.year} 年 ${report.mon} 月`, W - pad, y + 5);
+      ctx.textAlign = 'left';
+      y += 110;
+      ctx.fillStyle = '#1b7a66';
+      ctx.font = `bold 96px ${sans}`;
+      ctx.fillText(String(report.readDays), pad, y);
+      const statW = ctx.measureText(String(report.readDays)).width;
+      ctx.fillStyle = '#2c2924';
+      ctx.font = `34px ${sans}`;
+      ctx.fillText(`/ ${report.daysInMonth} 天已读`, pad + statW + 14, y + 42);
+      y += 140;
+      ctx.fillStyle = 'rgba(27,122,102,.15)';
+      roundRectPath(ctx, pad, y, maxW, 16, 8);
+      ctx.fill();
+      ctx.fillStyle = '#1b7a66';
+      roundRectPath(ctx, pad, y, Math.max(16, maxW * (report.readDays / report.daysInMonth)), 16, 8);
+      ctx.fill();
+      y += 70;
+      ctx.font = `28px ${sans}`;
+      if (tagLine) {
+        ctx.fillStyle = '#8a7f70';
+        fitLines(measure, tagLine, maxW, 1).forEach((l) => { ctx.fillText(l, pad, y); });
+        y += 54;
+      }
+      if (entryLines.length) {
+        ctx.fillStyle = '#2c2924';
+        ctx.font = `30px ${sans}`;
+        entryLines.forEach((l) => { ctx.fillText(l, pad, y); y += 48; });
+      }
+      ctx.fillStyle = '#8a7f70';
+      ctx.font = `28px ${sans}`;
+      ctx.fillText(`本月读完 ${report.readEntries} / ${report.entries.length} 期 · 笔记 ${report.notesCount} 篇`, pad, y + 10);
+      ctx.fillText('每日一思 · 每天两条，读一点，想一下，用一次', pad, H - 96);
+      canvas.toBlob((blob) => {
+        if (!blob) { toast('生成失败'); return; }
+        downloadBlob(`每日一思-本月回顾-${report.month}.png`, blob);
+        toast('本月回顾卡片已生成');
+      }, 'image/png');
+    } catch (e) { toast('生成失败：' + (e.message || '浏览器不支持')); }
+  }
+
   async function shareWeeklyCard(review) {
     if (!review) return;
     try {
@@ -2890,6 +2971,11 @@
       if (action === 'share-weekly') {
         if (!weeklyReview) return;
         await shareWeeklyCard(weeklyReview);
+        return;
+      }
+      if (action === 'share-monthly') {
+        if (!monthlyReport) return;
+        await shareMonthlyCard(monthlyReport);
         return;
       }
       if (action === 'copy-weekly') {
