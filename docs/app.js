@@ -23,7 +23,7 @@
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '5.1.0';
+  const APP_VERSION = '5.2.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -838,12 +838,14 @@
     }
 
     let lastMonth = '';
+    const monthStats = new Map(Core.monthReadStats(state.archive, readDates).map((m) => [m.month, m]));
     filtered.slice(0, state.archiveLimit).forEach((entry) => {
       const month = entry.date.slice(0, 7);
       if (month !== lastMonth) {
         lastMonth = month;
         const [y, m] = month.split('-');
-        listEl.appendChild(node('h2', 'month-heading', `${y} 年 ${Number(m)} 月`));
+        const ms = monthStats.get(month);
+        listEl.appendChild(node('h2', 'month-heading', `${y} 年 ${Number(m)} 月` + (ms ? ` · 已读 ${ms.read} / ${ms.total}` : '')));
       }
       listEl.appendChild(renderArchiveItem(entry, state.query));
     });

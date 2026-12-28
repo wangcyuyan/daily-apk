@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [5.2.0] - 2026-12-28
+
+### 新增
+
+- **月份分组阅读进度**：往期列表的月份标题显示该月「已读 x / y」，一眼看到每个月的完成度。
+- 核心新增 `monthReadStats(entries, readDates)` 及其单元测试。
+
+### 调整
+
+- 版本号 5.1.0 → 5.2.0；Service Worker 缓存名 v11 → v12。
+
 ## [5.1.0] - 2026-12-28
 
 ### 新增

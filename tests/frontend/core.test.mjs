@@ -467,3 +467,15 @@ test('addSearchHistory keeps recent unique queries', () => {
   assert.deepEqual(Core.addSearchHistory([], '   ', 3), []);
   assert.deepEqual(Core.addSearchHistory(null, 'a', 0), ['a']);
 });
+
+test('monthReadStats aggregates reading progress by month', () => {
+  const entries = [
+    { date: '2026-12-01' }, { date: '2026-12-21' }, { date: '2026-11-30' }, { date: 'bad' }, null,
+  ];
+  const stats = Core.monthReadStats(entries, ['2026-12-01', '2026-11-30', '2026-10-05']);
+  assert.deepEqual(stats, [
+    { month: '2026-12', total: 2, read: 1, rate: 50 },
+    { month: '2026-11', total: 1, read: 1, rate: 100 },
+  ]);
+  assert.deepEqual(Core.monthReadStats([], []), []);
+});

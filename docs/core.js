@@ -651,6 +651,22 @@
     };
   }
 
+  // ---------- 月份分组阅读进度（v5.2.0） ----------
+  function monthReadStats(entries, readDates) {
+    const set = new Set(Array.isArray(readDates) ? readDates : []);
+    const map = {};
+    (Array.isArray(entries) ? entries : []).forEach((entry) => {
+      if (!entry || !validDate(entry.date)) return;
+      const month = entry.date.slice(0, 7);
+      if (!map[month]) map[month] = { month, total: 0, read: 0 };
+      map[month].total += 1;
+      if (set.has(entry.date)) map[month].read += 1;
+    });
+    return Object.values(map)
+      .map((m) => ({ month: m.month, total: m.total, read: m.read, rate: m.total ? Math.round((m.read / m.total) * 100) : 0 }))
+      .sort((a, b) => b.month.localeCompare(a.month));
+  }
+
   // ---------- 成就徽章（v4.3.0） ----------
   function buildAchievements(input) {
     const data = input || {};
@@ -766,6 +782,6 @@
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
-    weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory,
+    weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
   };
 });

@@ -129,6 +129,7 @@
 | v4.4.0 | 月度报告 | `buildMonthlyReport` / `buildMonthlyMarkdown`；我的页本月回顾面板与复制 Markdown |
 | v5.0.0 | 搜索历史 | `addSearchHistory`；往期搜索框下方最近 8 条关键词，可点击重搜与一键清除 |
 | v5.1.0 | 主题跟随系统 | 三态主题（跟随系统 / 浅色 / 深色）循环切换与 `prefers-color-scheme` 实时响应 |
+| v5.2.0 | 月份分组进度 | `monthReadStats`；往期列表月份标题显示「已读 x / y」 |
 
 ```bash
 python -m pytest -q                       # 11 passed
