@@ -512,3 +512,24 @@ test('normalizeBackup and mergeUserData support review, goal and search history'
   assert.equal(merged.data.goal, 5);
   assert.deepEqual(merged.data.searchHistory, ['旧词', '认知', '心流']);
 });
+
+test('filterFavorites and filterNotes search saved items locally', () => {
+  const favorites = {
+    '2026-12-21:mao': { date: '2026-12-21', kind: 'mao', title: '实事求是', savedAt: '2026-12-21T08:00:00' },
+    '2026-12-20:psychology': { date: '2026-12-20', kind: 'psychology', title: '心流', savedAt: '2026-12-20T08:00:00' },
+    bad: { date: 'x', kind: 'mao', title: '坏' },
+  };
+  assert.equal(Core.filterFavorites(favorites, '').length, 2);
+  assert.equal(Core.filterFavorites(favorites, '实事求是')[0].date, '2026-12-21');
+  assert.equal(Core.filterFavorites(favorites, '心流 2026-12').length, 1);
+  assert.equal(Core.filterFavorites(favorites, '不存在').length, 0);
+  const notes = {
+    '2026-12-21': { date: '2026-12-21', text: '今天的收获' },
+    '2026-12-20': { date: '2026-12-20', text: '心流体验' },
+    bad: { date: 'x', text: '坏' },
+  };
+  assert.equal(Core.filterNotes(notes, '').length, 2);
+  assert.equal(Core.filterNotes(notes, '心流')[0].date, '2026-12-20');
+  assert.equal(Core.filterNotes(notes, '心流 12-20').length, 1);
+  assert.equal(Core.filterNotes(notes, '不存在').length, 0);
+});

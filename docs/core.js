@@ -705,6 +705,29 @@
       .sort((a, b) => b.month.localeCompare(a.month));
   }
 
+  // ---------- 我的：收藏 / 笔记本地搜索（v5.4.0） ----------
+  function savedMatches(query, fields) {
+    const parsed = parseQuery(query);
+    const terms = [...parsed.words, ...parsed.tags].map((t) => t.toLowerCase()).filter(Boolean);
+    if (!terms.length) return true;
+    const haystack = fields.join(' ').toLowerCase();
+    return terms.every((t) => haystack.includes(t));
+  }
+
+  function filterFavorites(favorites, query) {
+    return Object.values(favorites || {})
+      .filter((fav) => fav && typeof fav === 'object' && validDate(fav.date) && ['psychology', 'mao'].includes(fav.kind))
+      .filter((fav) => savedMatches(query, [fav.title || '', fav.date, KIND_LABEL[fav.kind] || fav.kind]))
+      .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
+  }
+
+  function filterNotes(notes, query) {
+    return Object.values(notes || {})
+      .filter((note) => note && typeof note === 'object' && validDate(note.date) && String(note.text || '').trim())
+      .filter((note) => savedMatches(query, [note.text || '', note.date]))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+
   // ---------- 成就徽章（v4.3.0） ----------
   function buildAchievements(input) {
     const data = input || {};
@@ -821,5 +844,6 @@
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
+    filterFavorites, filterNotes,
   };
 });

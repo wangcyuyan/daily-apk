@@ -209,6 +209,13 @@
 
         <section class="panel monthly-panel" id="monthlyPanel" aria-label="本月回顾"></section>
 
+        <div class="search-box mine-search">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="mineSearchInput" type="search" placeholder="搜索收藏和笔记，多个词用空格分开……" autocomplete="off" aria-label="搜索我的收藏和笔记">
+          <button type="button" class="search-clear" id="mineSearchClearBtn" aria-label="清空我的搜索" hidden>✕</button>
+        </div>
+        <p class="archive-count" id="mineSearchCount" aria-live="polite"></p>
+
         <section class="panel" aria-label="我的收藏">
           <div class="panel-head">
             <h2>我的收藏</h2>

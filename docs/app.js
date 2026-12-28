@@ -23,7 +23,7 @@
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '5.3.0';
+  const APP_VERSION = '5.4.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -43,6 +43,7 @@
     tab: 'today',
     tag: '全部',
     query: '',
+    mineQuery: '',
     archiveLimit: 30,
     statusFilter: 'all',
     sort: 'new',
@@ -1141,16 +1142,18 @@
 
   function renderFavorites() {
     const list = $('#favoritesList');
-    const entries = Object.entries(state.favorites)
-      .filter(([, fav]) => fav && typeof fav === 'object' && Core.validDate(fav.date) && ['psychology', 'mao'].includes(fav.kind))
-      .sort((a, b) => String(b[1].savedAt || '').localeCompare(String(a[1].savedAt || '')));
-    $('#favCount').textContent = entries.length ? `${entries.length} 条` : '';
+    const entries = Core.filterFavorites(state.favorites, state.mineQuery);
+    const total = Core.filterFavorites(state.favorites, '').length;
+    $('#favCount').textContent = entries.length ? (total !== entries.length ? `${entries.length} / ${total} 条` : `${total} 条`) : '';
     list.replaceChildren();
     if (!entries.length) {
-      list.appendChild(node('p', 'empty-inline', '还没有收藏。读卡片时点一下“☆ 收藏”，喜欢的句子就会留在这里。'));
+      list.appendChild(node('p', 'empty-inline', total
+        ? '没有找到匹配的收藏，换个关键词试试。'
+        : '还没有收藏。读卡片时点一下“☆ 收藏”，喜欢的句子就会留在这里。'));
       return;
     }
-    entries.forEach(([key, fav]) => {
+    entries.forEach((fav) => {
+      const key = favKey(fav.date, fav.kind);
       const row = node('div', 'saved-item');
       const main = node('div', 'saved-main');
       const meta = node('div', 'saved-meta');
@@ -1172,13 +1175,14 @@
 
   function renderNotes() {
     const list = $('#notesList');
-    const entries = Object.values(state.notes)
-      .filter((note) => note && Core.validDate(note.date) && String(note.text || '').trim())
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    $('#notesCount').textContent = entries.length ? `${entries.length} 篇` : '';
+    const entries = Core.filterNotes(state.notes, state.mineQuery);
+    const total = Core.filterNotes(state.notes, '').length;
+    $('#notesCount').textContent = entries.length ? (total !== entries.length ? `${entries.length} / ${total} 篇` : `${total} 篇`) : '';
     list.replaceChildren();
     if (!entries.length) {
-      list.appendChild(node('p', 'empty-inline', '还没有笔记。在今日页面的“今日随想”里写下一句话，就会出现在这里。'));
+      list.appendChild(node('p', 'empty-inline', total
+        ? '没有找到匹配的笔记，换个关键词试试。'
+        : '还没有笔记。在今日页面的“今日随想”里写下一句话，就会出现在这里。'));
       return;
     }
     entries.forEach((note) => {
@@ -1274,11 +1278,23 @@
     renderMonthly();
     renderFavorites();
     renderNotes();
+    updateMineSearchUi();
     const offline = $('#offlineInfo');
     if (offline) {
       offline.textContent = state.archive.length
         ? `已缓存 ${state.archive.length} 期归档` + (state.archiveOffline ? '（离线）' : '')
         : '尚未缓存';
+    }
+  }
+
+  function updateMineSearchUi() {
+    const clear = $('#mineSearchClearBtn');
+    if (clear) clear.hidden = !state.mineQuery;
+    const count = $('#mineSearchCount');
+    if (count) {
+      count.textContent = state.mineQuery
+        ? `匹配 ${Core.filterFavorites(state.favorites, state.mineQuery).length} 条收藏 · ${Core.filterNotes(state.notes, state.mineQuery).length} 篇笔记`
+        : '';
     }
   }
 
@@ -1824,6 +1840,22 @@
       searchClearBtn.hidden = true;
       renderArchive();
       replaceRoute();
+    });
+    const mineSearchInput = $('#mineSearchInput');
+    if (mineSearchInput) mineSearchInput.addEventListener('input', () => {
+      state.mineQuery = mineSearchInput.value;
+      renderFavorites();
+      renderNotes();
+      updateMineSearchUi();
+    });
+    const mineSearchClearBtn = $('#mineSearchClearBtn');
+    if (mineSearchClearBtn) mineSearchClearBtn.addEventListener('click', () => {
+      const input = $('#mineSearchInput');
+      if (input) { input.value = ''; input.focus(); }
+      state.mineQuery = '';
+      renderFavorites();
+      renderNotes();
+      updateMineSearchUi();
     });
     const sortBtn = $('#sortBtn');
     if (sortBtn) sortBtn.addEventListener('click', () => {
