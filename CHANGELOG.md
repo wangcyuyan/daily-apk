@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [5.0.0] - 2026-12-28
+
+### 新增
+
+- **搜索历史**：往期搜索会记住最近 8 条关键词（去重、去空白），显示在搜索框下方，点击即可重新搜索，可一键清除。
+- 核心新增 `addSearchHistory(history, query, limit)` 及其单元测试。
+
+### 调整
+
+- 版本号 4.4.0 → 5.0.0；Service Worker 缓存名 v9 → v10。
+
 ## [4.4.0] - 2026-12-28
 
 ### 新增

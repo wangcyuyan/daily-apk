@@ -452,3 +452,18 @@ test('buildMonthlyReport and buildMonthlyMarkdown summarize a month', () => {
   assert.equal(empty.entries.length, 0);
   assert.equal(empty.daysInMonth, 31);
 });
+
+test('addSearchHistory keeps recent unique queries', () => {
+  let h = Core.addSearchHistory([], '  认知  ', 3);
+  assert.deepEqual(h, ['认知']);
+  h = Core.addSearchHistory(h, '心流', 3);
+  assert.deepEqual(h, ['心流', '认知']);
+  h = Core.addSearchHistory(h, '认知', 3);
+  assert.deepEqual(h, ['认知', '心流']);
+  h = Core.addSearchHistory(h, '毛选 实践', 3);
+  assert.deepEqual(h, ['毛选 实践', '认知', '心流']);
+  h = Core.addSearchHistory(h, '新词', 3);
+  assert.deepEqual(h, ['新词', '毛选 实践', '认知']);
+  assert.deepEqual(Core.addSearchHistory([], '   ', 3), []);
+  assert.deepEqual(Core.addSearchHistory(null, 'a', 0), ['a']);
+});

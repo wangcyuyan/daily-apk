@@ -237,6 +237,24 @@
     return { raw, text: words.join(' '), words, tags };
   }
 
+  // ---------- 搜索历史（v5.0.0） ----------
+  function addSearchHistory(history, query, limit) {
+    const max = Math.max(1, Math.min(20, Math.round(Number(limit) || 8)));
+    const clean = (v) => String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+    const q = clean(query);
+    const items = (Array.isArray(history) ? history : []).map(clean).filter(Boolean);
+    if (q) items.unshift(q);
+    const seen = new Set();
+    const out = [];
+    items.forEach((item) => {
+      const key = item.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (out.length < max) out.push(item);
+    });
+    return out;
+  }
+
   function highlightSegments(text, query) {
     const source = String(text == null ? '' : text);
     const parsed = parseQuery(query);
@@ -748,6 +766,6 @@
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
-    weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown,
+    weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory,
   };
 });

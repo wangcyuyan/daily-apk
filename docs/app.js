@@ -17,11 +17,12 @@
     welcome: 'dfh:welcome',
     review: 'dfh:review',
     goal: 'dfh:goal',
+    history: 'dfh:searchHistory',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '4.4.0';
+  const APP_VERSION = '5.0.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -53,6 +54,7 @@
     notes: {},
     review: {},
     goal: 3,
+    searchHistory: [],
     theme: 'light',
     font: 1,
     installPrompt: null,
@@ -87,6 +89,7 @@
     state.review = review && typeof review === 'object' && !Array.isArray(review) ? review : {};
     const goal = Number(storageGet(KEYS.goal, 3));
     state.goal = Number.isFinite(goal) && goal >= 1 && goal <= 7 ? Math.round(goal) : 3;
+    state.searchHistory = Core.addSearchHistory(storageGet(KEYS.history, []), '', 8);
 
     const savedTheme = storageGet(KEYS.theme, null);
     state.theme = savedTheme === 'dark' || savedTheme === 'light'
@@ -755,6 +758,7 @@
   // ---------- 往期视图 ----------
   function renderArchive() {
     const tagsEl = $('#tagChips');
+    renderSearchHistory();
     const statusEl = $('#statusChips');
     const listEl = $('#archiveList');
     const allTags = Core.getAllTags(state.archive);
@@ -898,8 +902,34 @@
     if (clear) clear.hidden = !(state.query && state.query.length);
     state.archiveLimit = 30;
     if (searchTimer) clearTimeout(searchTimer);
-    searchTimer = window.setTimeout(() => { searchTimer = null; }, 0);
+    if (state.query.trim()) {
+      searchTimer = window.setTimeout(() => { searchTimer = null; rememberSearch(state.query); }, 900);
+    } else {
+      searchTimer = null;
+    }
     renderArchive();
+  }
+
+  function rememberSearch(raw) {
+    const next = Core.addSearchHistory(state.searchHistory, raw, 8);
+    if (next.length === state.searchHistory.length && next.every((v, i) => v === state.searchHistory[i])) return;
+    state.searchHistory = next;
+    storageSet(KEYS.history, state.searchHistory);
+    renderSearchHistory();
+  }
+
+  function renderSearchHistory() {
+    const box = $('#searchHistory');
+    if (!box) return;
+    const items = state.searchHistory || [];
+    box.replaceChildren();
+    box.hidden = !items.length;
+    if (!items.length) return;
+    box.appendChild(node('span', 'history-label', '最近搜索'));
+    items.forEach((q) => {
+      box.appendChild(makeButton('chip history-chip', q, { 'data-history': q, 'aria-label': `搜索 ${q}` }));
+    });
+    box.appendChild(makeButton('link-btn', '清除', { 'data-action': 'clear-history' }));
   }
 
   // ---------- 阅读弹层 ----------
@@ -1885,6 +1915,19 @@
         toast(`每周目标已设为 ${state.goal} 天`);
         return;
       }
+      if (target.dataset.history) {
+        const q = target.dataset.history;
+        state.query = q;
+        state.archiveLimit = 30;
+        const input = $('#searchInput');
+        if (input) input.value = q;
+        const clear = $('#searchClearBtn');
+        if (clear) clear.hidden = false;
+        rememberSearch(q);
+        renderArchive();
+        replaceRoute();
+        return;
+      }
       if (target.dataset.favKey) {
         toggleFavorite(target.dataset.date, target.dataset.favKind, target.dataset.favTitle);
         return;
@@ -1947,6 +1990,13 @@
         if (!monthlyReport) return;
         const ok = await copyText(Core.buildMonthlyMarkdown(monthlyReport));
         toast(ok ? '本月回顾已复制（Markdown）' : '复制失败');
+        return;
+      }
+      if (action === 'clear-history') {
+        state.searchHistory = [];
+        storageSet(KEYS.history, state.searchHistory);
+        renderSearchHistory();
+        toast('已清除搜索历史');
         return;
       }
       if (target.dataset.removeFavorite) {
