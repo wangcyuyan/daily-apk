@@ -715,3 +715,23 @@ test('normalizeSkin accepts only known skins (v7.2.0)', () => {
   assert.equal(Core.normalizeSkin(undefined), 'paper');
   assert.equal(Core.normalizeSkin(42), 'paper');
 });
+
+test('normalizeBackup and mergeUserData carry appearance settings (v7.4.0)', () => {
+  const parsed = Core.normalizeBackup({
+    app: 'daily-apk',
+    settings: { theme: 'dark', font: 2, skin: 'jade' },
+  });
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.data.settings, { theme: 'dark', font: 2, skin: 'jade' });
+  const bad = Core.normalizeBackup({
+    app: 'daily-apk',
+    settings: { theme: 'neon', font: 9, skin: 'x' },
+  });
+  assert.equal(bad.ok, true);
+  assert.equal(bad.data.settings, undefined);
+  const merged = Core.mergeUserData(
+    { settings: { theme: 'light', font: 1 } },
+    { settings: { theme: 'dark', skin: 'amber' } },
+  );
+  assert.deepEqual(merged.data.settings, { theme: 'dark', font: 1, skin: 'amber' });
+});

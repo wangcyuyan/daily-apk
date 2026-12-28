@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [7.4.0] - 2026-12-28
+
+### 新增
+
+- **备份带入外观设置**：备份格式升级到 v6，新增 `settings`（主题模式、字号档位、配色皮肤）；导入后自动应用这些外观设置并立即刷新界面。旧版备份仍可正常导入。
+- 核心 `normalizeBackup` / `mergeUserData` 支持 `settings` 字段并补单元测试。
+
+### 调整
+
+- 前端版本 7.3.0 → 7.4.0；Service Worker 版本 v24 → v25。
+
 ## [7.3.0] - 2026-12-28
 
 ### 新增

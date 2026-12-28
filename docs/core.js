@@ -526,6 +526,15 @@
     });
     const excerpts = normalizeExcerpts(excerptInput);
     const data = { readDates, favorites, notes, review, searchHistory, focus, excerpts };
+    const settings = {};
+    const rawSettings = payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings) ? payload.settings : null;
+    if (rawSettings) {
+      if (['auto', 'light', 'dark'].includes(rawSettings.theme)) settings.theme = rawSettings.theme;
+      const fontNum = Number(rawSettings.font);
+      if (Number.isInteger(fontNum) && fontNum >= 0 && fontNum <= 3) settings.font = fontNum;
+      if (SKINS.includes(rawSettings.skin)) settings.skin = rawSettings.skin;
+    }
+    if (Object.keys(settings).length) data.settings = settings;
     if (goal != null) data.goal = goal;
     if (payload.reminder && typeof payload.reminder === 'object' && !Array.isArray(payload.reminder)) data.reminder = normalizeReminder(payload.reminder);
     return { ok: true, data, skipped };
@@ -592,6 +601,10 @@
     const excerpts = normalizeExcerpts([...curExcerpts, ...incExcerpts]);
     incExcerpts.forEach((e) => { if (!curExcerptKeys.has(e.text.toLowerCase())) added.excerpts += 1; });
     const data = { readDates: Array.from(readSet).sort(), favorites, notes, review, searchHistory, focus, excerpts };
+    const curSettings = cur.settings && typeof cur.settings === 'object' && !Array.isArray(cur.settings) ? cur.settings : {};
+    const incSettings = inc.settings && typeof inc.settings === 'object' && !Array.isArray(inc.settings) ? inc.settings : {};
+    const settings = Object.assign({}, curSettings, incSettings);
+    if (Object.keys(settings).length) data.settings = settings;
     if (goal != null) data.goal = goal;
     if (inc.reminder && typeof inc.reminder === 'object' && !Array.isArray(inc.reminder)) data.reminder = normalizeReminder(inc.reminder);
     return {
