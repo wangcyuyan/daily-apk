@@ -130,6 +130,7 @@
 | v5.0.0 | 搜索历史 | `addSearchHistory`；往期搜索框下方最近 8 条关键词，可点击重搜与一键清除 |
 | v5.1.0 | 主题跟随系统 | 三态主题（跟随系统 / 浅色 / 深色）循环切换与 `prefers-color-scheme` 实时响应 |
 | v5.2.0 | 月份分组进度 | `monthReadStats`；往期列表月份标题显示「已读 x / y」 |
+| v5.3.0 | 备份 v3 | 备份/导入覆盖复习、每周目标、搜索历史，旧备份兼容 |
 
 ```bash
 python -m pytest -q                       # 11 passed

@@ -23,7 +23,7 @@
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '5.2.0';
+  const APP_VERSION = '5.3.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -1352,12 +1352,15 @@
   function exportBackup() {
     const payload = {
       app: 'daily-apk',
-      schema_version: 2,
+      schema_version: 3,
       version: APP_VERSION,
       exported_at: new Date().toISOString(),
       readDates: readDatesArray().sort(),
       favorites: state.favorites,
       notes: state.notes,
+      review: state.review,
+      goal: state.goal,
+      searchHistory: state.searchHistory,
     };
     try {
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -1388,11 +1391,25 @@
       catch (e) { throw new Error('文件不是合法的 JSON'); }
       const parsed = Core.normalizeBackup(obj);
       if (!parsed.ok) throw new Error(parsed.error);
-      const current = { readDates: readDatesArray(), favorites: state.favorites, notes: state.notes };
+      const current = {
+        readDates: readDatesArray(),
+        favorites: state.favorites,
+        notes: state.notes,
+        review: state.review,
+        goal: state.goal,
+        searchHistory: state.searchHistory,
+      };
       const merged = Core.mergeUserData(current, parsed.data);
       state.read = new Set(merged.data.readDates);
       state.favorites = merged.data.favorites;
       state.notes = merged.data.notes;
+      state.review = merged.data.review || {};
+      if (merged.data.goal != null) {
+        state.goal = merged.data.goal;
+        storageSet(KEYS.goal, state.goal);
+      }
+      state.searchHistory = merged.data.searchHistory || [];
+      storageSet(KEYS.history, state.searchHistory);
       saveUserData();
       renderAll();
       refreshFavoriteButtons();
@@ -1401,7 +1418,9 @@
       if (merged.added.favs) parts.push(`${merged.added.favs} 条收藏`);
       if (merged.added.notes) parts.push(`${merged.added.notes} 篇笔记`);
       if (merged.updated.notes) parts.push(`更新 ${merged.updated.notes} 篇笔记`);
-      const skipped = parsed.skipped.reads + parsed.skipped.favs + parsed.skipped.notes;
+      if (merged.added.review) parts.push(`${merged.added.review} 条复习记录`);
+      if (merged.updated.review) parts.push(`更新 ${merged.updated.review} 条复习记录`);
+      const skipped = parsed.skipped.reads + parsed.skipped.favs + parsed.skipped.notes + (parsed.skipped.review || 0);
       toast(`导入完成：${parts.length ? parts.join('、') : '没有新内容'}${skipped ? `（忽略 ${skipped} 条无效数据）` : ''}`);
     } catch (e) {
       toast('导入失败：' + (e.message || '文件格式不正确'));

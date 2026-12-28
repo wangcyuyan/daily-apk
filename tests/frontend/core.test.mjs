@@ -274,7 +274,7 @@ test('normalizeBackup validates payload and reports skips', () => {
   assert.deepEqual(res.data.readDates, ['2026-12-21']);
   assert.deepEqual(Object.keys(res.data.favorites), ['2026-12-21:mao']);
   assert.deepEqual(Object.keys(res.data.notes), ['2026-12-21']);
-  assert.deepEqual(res.skipped, { reads: 1, favs: 1, notes: 1 });
+  assert.deepEqual(res.skipped, { reads: 1, favs: 1, notes: 1, review: 0 });
 });
 
 test('mergeUserData unions reads and keeps the newest note/favorite', () => {
@@ -300,8 +300,8 @@ test('mergeUserData unions reads and keeps the newest note/favorite', () => {
   assert.equal(Object.keys(merged.data.favorites).length, 2);
   assert.equal(merged.data.notes['2026-12-20'].text, '新笔记');
   assert.equal(Object.keys(merged.data.notes).length, 2);
-  assert.deepEqual(merged.added, { reads: 1, favs: 1, notes: 1 });
-  assert.deepEqual(merged.updated, { notes: 1 });
+  assert.deepEqual(merged.added, { reads: 1, favs: 1, notes: 1, review: 0 });
+  assert.deepEqual(merged.updated, { notes: 1, review: 0 });
 });
 
 test('buildMarkdownExport and buildWeeklyMarkdown produce readable text', () => {
@@ -478,4 +478,37 @@ test('monthReadStats aggregates reading progress by month', () => {
     { month: '2026-11', total: 1, read: 1, rate: 100 },
   ]);
   assert.deepEqual(Core.monthReadStats([], []), []);
+});
+
+test('normalizeBackup and mergeUserData support review, goal and search history', () => {
+  const backup = {
+    app: 'daily-apk', schema_version: 3,
+    readDates: ['2026-12-21'],
+    favorites: {}, notes: {},
+    review: {
+      '2026-12-21': { date: '2026-12-21', step: 2, due: '2026-12-24', reviews: 3, lastRating: 'good', lastReviewed: '2026-12-21' },
+      'bad': { date: 'bad' },
+    },
+    goal: 5,
+    searchHistory: ['认知', '心流', '认知', ''],
+  };
+  const parsed = Core.normalizeBackup(backup);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.data.review['2026-12-21'].step, 2);
+  assert.equal(parsed.data.goal, 5);
+  assert.deepEqual(parsed.data.searchHistory, ['认知', '心流']);
+  assert.equal(parsed.skipped.review, 1);
+  const merged = Core.mergeUserData(
+    {
+      readDates: [], favorites: {}, notes: {},
+      review: { '2026-12-21': { date: '2026-12-21', step: 1, due: '2026-12-22', reviews: 1 } },
+      goal: 3, searchHistory: ['旧词'],
+    },
+    parsed.data
+  );
+  assert.equal(merged.data.review['2026-12-21'].reviews, 3);
+  assert.equal(merged.added.review, 0);
+  assert.equal(merged.updated.review, 1);
+  assert.equal(merged.data.goal, 5);
+  assert.deepEqual(merged.data.searchHistory, ['旧词', '认知', '心流']);
 });

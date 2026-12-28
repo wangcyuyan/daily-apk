@@ -437,7 +437,7 @@
   function normalizeBackup(payload) {
     if (!payload || typeof payload !== 'object') return { ok: false, error: '备份文件不是有效的 JSON 对象' };
     if (payload.app !== 'daily-apk') return { ok: false, error: '不是每日一思的备份文件' };
-    const skipped = { reads: 0, favs: 0, notes: 0 };
+    const skipped = { reads: 0, favs: 0, notes: 0, review: 0 };
     const readDates = [];
     const favorites = {};
     const notes = {};
@@ -458,7 +458,27 @@
         notes[note.date] = { date: note.date, text: note.text.slice(0, 2000), updatedAt: typeof note.updatedAt === 'string' ? note.updatedAt : '' };
       } else skipped.notes += 1;
     });
-    return { ok: true, data: { readDates, favorites, notes }, skipped };
+    const review = {};
+    const rawReview = payload.review && typeof payload.review === 'object' && !Array.isArray(payload.review) ? payload.review : {};
+    Object.entries(rawReview).forEach(([, rec]) => {
+      if (!rec || typeof rec !== 'object' || !validDate(rec.date)) { skipped.review += 1; return; }
+      const step = Math.max(0, Math.min(5, Math.round(Number(rec.step) || 0)));
+      const out = {
+        date: rec.date,
+        step,
+        due: validDate(rec.due) ? rec.due : addDays(rec.date, 1),
+        reviews: Math.max(0, Math.round(Number(rec.reviews) || 0)),
+      };
+      if (['again', 'good', 'easy'].includes(rec.lastRating)) out.lastRating = rec.lastRating;
+      if (validDate(rec.lastReviewed)) out.lastReviewed = rec.lastReviewed;
+      review[rec.date] = out;
+    });
+    const goalNum = Number(payload.goal);
+    const goal = payload.goal != null && Number.isFinite(goalNum) && goalNum >= 1 && goalNum <= 7 ? Math.round(goalNum) : null;
+    const searchHistory = addSearchHistory(payload.searchHistory, '', 8);
+    const data = { readDates, favorites, notes, review, searchHistory };
+    if (goal != null) data.goal = goal;
+    return { ok: true, data, skipped };
   }
 
   function mergeUserData(current, incoming) {
@@ -467,8 +487,9 @@
     const readSet = new Set(Array.isArray(cur.readDates) ? cur.readDates.filter(validDate) : []);
     const favorites = Object.assign({}, cur.favorites || {});
     const notes = Object.assign({}, cur.notes || {});
-    const added = { reads: 0, favs: 0, notes: 0 };
-    const updated = { notes: 0 };
+    const review = Object.assign({}, cur.review || {});
+    const added = { reads: 0, favs: 0, notes: 0, review: 0 };
+    const updated = { notes: 0, review: 0 };
     (Array.isArray(inc.readDates) ? inc.readDates : []).forEach((date) => {
       if (validDate(date) && !readSet.has(date)) { readSet.add(date); added.reads += 1; }
     });
@@ -488,8 +509,25 @@
       else updated.notes += 1;
       notes[note.date] = next;
     });
+    Object.entries(inc.review || {}).forEach(([, rec]) => {
+      if (!rec || typeof rec !== 'object' || !validDate(rec.date)) return;
+      const prev = review[rec.date];
+      if (!prev) { review[rec.date] = rec; added.review += 1; return; }
+      if ((Number(rec.reviews) || 0) > (Number(prev.reviews) || 0)) { review[rec.date] = rec; updated.review += 1; }
+    });
+    const incGoal = Number(inc.goal);
+    const curGoal = Number(cur.goal);
+    let goal;
+    if (inc.goal != null && Number.isFinite(incGoal) && incGoal >= 1 && incGoal <= 7) goal = Math.round(incGoal);
+    else if (cur.goal != null && Number.isFinite(curGoal) && curGoal >= 1 && curGoal <= 7) goal = Math.round(curGoal);
+    const searchHistory = addSearchHistory([
+      ...(Array.isArray(cur.searchHistory) ? cur.searchHistory : []),
+      ...(Array.isArray(inc.searchHistory) ? inc.searchHistory : []),
+    ], '', 8);
+    const data = { readDates: Array.from(readSet).sort(), favorites, notes, review, searchHistory };
+    if (goal != null) data.goal = goal;
     return {
-      data: { readDates: Array.from(readSet).sort(), favorites, notes },
+      data,
       added,
       updated,
     };
