@@ -1282,3 +1282,6 @@ html[data-theme="dark"][data-skin="indigo"] {
 
 /* v11.7.0 今日页周目标进度条 */
 .hero-goal { margin-top: 0.55rem; max-width: 20rem; }
+
+/* v11.9.0 备份提示 */
+.mine-actions .backup-info { flex-basis: 100%; margin: 0.2rem 0 0; }

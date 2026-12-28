@@ -29,6 +29,7 @@
     lineHeight: 'dfh:lineHeight',
     lastRead: 'dfh:lastRead',
     speechRate: 'dfh:speechRate',
+    lastBackup: 'dfh:lastBackup',
     milestones: 'dfh:milestones',
     goalCelebrated: 'dfh:goalCelebrated',
     done: 'dfh:done',
@@ -39,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '11.8.0';
+  const APP_VERSION = '11.9.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1735,12 +1736,22 @@
     renderExcerpts();
     updateMineSearchUi();
     renderReminder();
+    renderLastBackup();
     const offline = $('#offlineInfo');
     if (offline) {
       offline.textContent = state.archive.length
         ? `已缓存 ${state.archive.length} 期归档` + (state.archiveOffline ? '（离线）' : '')
         : '尚未缓存';
     }
+  }
+
+  function renderLastBackup() {
+    const el = $('#lastBackupInfo');
+    if (!el) return;
+    const iso = storageGet(KEYS.lastBackup, '');
+    el.textContent = iso
+      ? `上次备份：${formatDateTime(iso)} · 建议定期导出，换设备时可一键导入`
+      : '还没导出过备份。建议定期导出，换设备时可一键导入。';
   }
 
   function updateMineSearchUi() {
@@ -2298,6 +2309,8 @@
     try {
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
       downloadBlob(`daily-apk-backup-${Core.todayISO()}.json`, blob);
+      storageSet(KEYS.lastBackup, new Date().toISOString());
+      renderLastBackup();
       toast('备份已导出');
     } catch (e) { toast('导出失败：' + (e.message || '浏览器不支持')); }
   }
