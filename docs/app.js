@@ -35,7 +35,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '10.3.0';
+  const APP_VERSION = '10.4.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -633,6 +633,7 @@
     }
     $('#noteStatus').textContent = note && note.text ? `已保存 ${formatTime(note.updatedAt)} · ${Core.countTextChars(note.text)} 字` : '仅保存在本机';
     renderReview();
+    updateTodaySelectionBtn();
   }
 
   function renderTodayExcerpt() {
@@ -1190,22 +1191,28 @@
     if (selBtn) selBtn.hidden = true;
   }
 
-  function readerSelection() {
+  function selectionExcerptInfo(container, fallbackDate) {
     const sel = window.getSelection ? window.getSelection() : null;
     if (!sel || sel.isCollapsed) return null;
     const text = String(sel.toString() || '').replace(/\s+/g, ' ').trim();
-    if (!text) return null;
-    const body = $('#readerBody');
-    if (!body) return null;
+    if (!text || !container) return null;
     let node = sel.anchorNode;
     if (node && node.nodeType === 3) node = node.parentNode;
-    if (!node || !body.contains(node)) return null;
+    if (!node || !container.contains(node)) return null;
     const cardEl = node.nodeType === 1 && node.closest ? node.closest('.daily-card') : null;
     return {
       text: text.slice(0, 500),
-      date: (cardEl && cardEl.dataset.date) || state.readerDate || '',
+      date: (cardEl && cardEl.dataset.date) || fallbackDate || '',
       kind: (cardEl && cardEl.dataset.kind) || '',
     };
+  }
+
+  function readerSelection() {
+    return selectionExcerptInfo($('#readerBody'), state.readerDate || '');
+  }
+
+  function todaySelection() {
+    return selectionExcerptInfo($('#todayCards'), (state.data && state.data.date) || '');
   }
 
   function updateReaderSelectionBtn() {
@@ -1216,8 +1223,15 @@
     btn.hidden = !readerSelection();
   }
 
+  function updateTodaySelectionBtn() {
+    const btn = $('#todayExcerptSelBtn');
+    if (!btn) return;
+    if (state.tab !== 'today' || !state.data) { btn.hidden = true; return; }
+    btn.hidden = !todaySelection();
+  }
+
   function saveSelectedExcerpt() {
-    const info = readerSelection();
+    const info = readerSelection() || todaySelection();
     if (!info) { toast('先在正文里选中一段文字'); return; }
     const entry = info.date ? getEntry(info.date) : null;
     const card = entry && info.kind ? entry[info.kind] : null;
@@ -1230,6 +1244,7 @@
     updateMineSearchUi();
     try { window.getSelection().removeAllRanges(); } catch (e) { /* ignore */ }
     updateReaderSelectionBtn();
+    updateTodaySelectionBtn();
     toast('已存入摘录本');
   }
 
@@ -2546,6 +2561,7 @@
     if (tab === 'today') renderToday();
     else if (tab === 'archive') renderArchive();
     else renderMine();
+    updateTodaySelectionBtn();
   }
 
   function switchTab(tab, options) {
@@ -2762,9 +2778,18 @@
     const readerFocusBtn = $('#readerFocusBtn');
     if (readerFocusBtn) readerFocusBtn.addEventListener('click', toggleFocus);
     const readerSelBtn = $('#readerExcerptSelBtn');
-    if (readerSelBtn) readerSelBtn.addEventListener('click', saveSelectedExcerpt);
+    if (readerSelBtn) {
+      readerSelBtn.addEventListener('mousedown', (e) => e.preventDefault());
+      readerSelBtn.addEventListener('click', saveSelectedExcerpt);
+    }
+    const todaySelBtn = $('#todayExcerptSelBtn');
+    if (todaySelBtn) {
+      todaySelBtn.addEventListener('mousedown', (e) => e.preventDefault());
+      todaySelBtn.addEventListener('click', saveSelectedExcerpt);
+    }
     document.addEventListener('selectionchange', () => {
       if (state.readerDate) updateReaderSelectionBtn();
+      if (state.tab === 'today') updateTodaySelectionBtn();
     });
     const readerScroll = $('#readerModal');
     if (readerScroll) readerScroll.addEventListener('scroll', () => {
