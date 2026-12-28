@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '12.8.0';
+  const APP_VERSION = '12.9.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1127,10 +1127,12 @@
     const isRead = state.read.has(entry.date);
     if (isRead) item.classList.add('is-read');
     const isFav = Boolean(state.favorites[favKey(entry.date, 'psychology')] || state.favorites[favKey(entry.date, 'mao')]);
+    const noteRec = state.notes[entry.date];
+    const hasNote = Boolean(noteRec && String(noteRec.text || '').trim());
 
     const dateBox = node('div', 'archive-date');
     dateBox.appendChild(node('strong', null, Core.shortDate(entry.date)));
-    dateBox.appendChild(node('span', null, `${Core.weekdayCN(entry.date)}${isRead ? ' · 已读' : ''}${isFav ? ' · ★' : ''}`));
+    dateBox.appendChild(node('span', null, `${Core.weekdayCN(entry.date)}${isRead ? ' · 已读' : ''}${isFav ? ' · ★' : ''}${hasNote ? ' · 📝' : ''}`));
     item.appendChild(dateBox);
 
     const body = node('div', 'archive-body');
