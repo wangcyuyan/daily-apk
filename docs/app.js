@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '14.7.0';
+  const APP_VERSION = '14.8.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1457,7 +1457,10 @@
       if (!state.readerDate || remaining <= 0) {
         const finished = remaining <= 0;
         stopFocus(true, finished);
-        if (finished && state.readerDate) toast('专注完成，今天读得更扎实了');
+        if (finished && state.readerDate) {
+          toast('专注完成，今天读得更扎实了');
+          if (typeof navigator.vibrate === 'function') { try { navigator.vibrate(120); } catch (err) { /* 忽略 */ } }
+        }
         return;
       }
       renderFocusButton();
