@@ -36,7 +36,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '10.6.0';
+  const APP_VERSION = '10.7.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -653,6 +653,17 @@
     const fromEl = $('#todayExcerptFrom');
     if (textEl) textEl.textContent = picked.text;
     if (fromEl) fromEl.textContent = picked.from ? `—— ${picked.from}` : '来自我的摘录本';
+    const linkEl = $('#todayExcerptLink');
+    if (linkEl) {
+      const hasDate = Boolean(picked.date);
+      linkEl.hidden = !hasDate;
+      if (hasDate) {
+        linkEl.dataset.openReader = picked.date;
+        linkEl.textContent = `原文 · ${Core.shortDate(picked.date)}`;
+      } else {
+        delete linkEl.dataset.openReader;
+      }
+    }
   }
 
   function renderReview() {
