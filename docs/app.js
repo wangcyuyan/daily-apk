@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '12.1.0';
+  const APP_VERSION = '12.2.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1189,6 +1189,31 @@
   }
 
   // ---------- 阅读弹层 ----------
+  function renderReaderNote() {
+    const ta = $('#readerNote');
+    const status = $('#readerNoteStatus');
+    if (!ta) return;
+    const date = state.readerDate;
+    const note = date ? state.notes[date] : null;
+    ta.value = note ? note.text : '';
+    if (status) status.textContent = note ? `已保存 ${formatDateTime(note.updatedAt)}` : '仅保存在本机';
+  }
+
+  function handleReaderNoteInput(value) {
+    const date = state.readerDate;
+    if (!date) return;
+    const text = value.slice(0, NOTE_MAX);
+    if (text.trim()) state.notes[date] = { date, text, updatedAt: new Date().toISOString() };
+    else delete state.notes[date];
+    storageSet(KEYS.notes, state.notes);
+    const status = $('#readerNoteStatus');
+    if (status) status.textContent = text.trim() ? `已保存 ${formatTime(new Date().toISOString())} · ${Core.countTextChars(text)} 字` : '仅保存在本机';
+    if (state.data && state.data.date === date) {
+      const todayTa = $('#todayNote');
+      if (todayTa && document.activeElement !== todayTa && todayTa.value !== text) todayTa.value = text;
+    }
+  }
+
   function openReader(date, options) {
     stopSpeech(true);
     const opts = options || {};
@@ -1214,6 +1239,7 @@
     updateReaderNav();
     renderFocusButton();
     updateReaderSelectionBtn();
+    renderReaderNote();
     const modal = $('#readerModal');
     modal.hidden = false;
     document.body.classList.add('modal-open');
@@ -2974,6 +3000,8 @@
     if (closeReaderBtn) closeReaderBtn.addEventListener('click', closeReader);
     const modal = $('#readerModal');
     if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) closeReader(); });
+    const readerNote = $('#readerNote');
+    if (readerNote) readerNote.addEventListener('input', () => handleReaderNoteInput(readerNote.value));
     const readerReadBtn = $('#readerReadBtn');
     if (readerReadBtn) readerReadBtn.addEventListener('click', () => { if (state.readerDate) toggleRead(state.readerDate); });
     const readerPrevBtn = $('#readerPrevBtn');
