@@ -145,6 +145,13 @@
     return streak;
   }
 
+  const STREAK_MILESTONES = [7, 30, 100, 365];
+
+  function streakMilestone(days) {
+    const n = Number(days) || 0;
+    return STREAK_MILESTONES.includes(n) ? n : null;
+  }
+
   function weekDates(today) {
     const dow = parseISO(today).getDay();
     const offsetToMonday = (dow + 6) % 7;
@@ -1125,7 +1132,7 @@
     buildWeeklyReview, calcLongestStreak, entryNeighbors, escapeRegExp, filterEntries,
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText, countTextChars,
-    weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
+    weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText, streakMilestone,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
     filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, totalFocusSeconds, countUnread, normalizeReminder,
     normalizeExcerpts, addExcerpt, removeExcerpt, filterExcerpts, pickExcerpt,

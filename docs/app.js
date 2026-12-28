@@ -26,13 +26,14 @@
     skin: 'dfh:skin',
     fontFamily: 'dfh:fontFamily',
     lastRead: 'dfh:lastRead',
+    milestones: 'dfh:milestones',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '9.3.0';
+  const APP_VERSION = '9.4.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -72,6 +73,7 @@
     readerPositions: {},
     readerNavBase: '',
     lastRead: null,
+    milestones: [],
     reminder: { enabled: false, time: '08:00' },
     reminderLast: '',
     theme: 'light',
@@ -129,6 +131,8 @@
     const focus = storageGet(KEYS.focus, {});
     state.focus = focus && typeof focus === 'object' && !Array.isArray(focus) ? focus : {};
     state.excerpts = Core.normalizeExcerpts(storageGet(KEYS.excerpts, []));
+    const milestones = storageGet(KEYS.milestones, []);
+    state.milestones = Array.isArray(milestones) ? milestones.filter((n) => Number.isFinite(Number(n))).map(Number) : [];
 
     const savedTheme = storageGet(KEYS.theme, null);
     state.theme = ['auto', 'light', 'dark'].includes(savedTheme) ? savedTheme : 'auto';
@@ -734,9 +738,19 @@
     }
     saveUserData();
     afterUserDataChange();
-    toast(wasRead
-      ? '已取消这天的打卡'
-      : `已打卡，连续阅读 ${Core.calcStreak(readDatesArray(), Core.todayISO())} 天`);
+    if (wasRead) {
+      toast('已取消这天的打卡');
+      return;
+    }
+    const streak = Core.calcStreak(readDatesArray(), Core.todayISO());
+    const milestone = Core.streakMilestone(streak);
+    if (milestone && !state.milestones.includes(milestone)) {
+      state.milestones.push(milestone);
+      storageSet(KEYS.milestones, state.milestones);
+      toast(`🎉 连续阅读 ${streak} 天，达成 ${milestone} 天里程碑！`);
+    } else {
+      toast(`已打卡，连续阅读 ${streak} 天`);
+    }
   }
 
   // ---------- 语音朗读（v4.1.0） ----------

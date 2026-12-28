@@ -796,6 +796,17 @@ test('totalFocusSeconds sums valid focus records only (v8.5.0)', () => {
   assert.equal(Core.totalFocusSeconds(null), 0);
 });
 
+test('streakMilestone flags 7/30/100/365 only (v9.4.0)', () => {
+  assert.equal(Core.streakMilestone(7), 7);
+  assert.equal(Core.streakMilestone(30), 30);
+  assert.equal(Core.streakMilestone(100), 100);
+  assert.equal(Core.streakMilestone(365), 365);
+  assert.equal(Core.streakMilestone(8), null);
+  assert.equal(Core.streakMilestone(0), null);
+  assert.equal(Core.streakMilestone('30'), 30);
+  assert.equal(Core.streakMilestone(null), null);
+});
+
 test('buildExcerptsMarkdown renders excerpts with metadata (v9.3.0)', () => {
   const md = Core.buildExcerptsMarkdown([
     { text: '知行合一', from: '传习录', ts: '2026-12-28T08:00:00.000Z' },
