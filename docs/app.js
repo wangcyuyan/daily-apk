@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '13.4.0';
+  const APP_VERSION = '13.5.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1515,7 +1515,14 @@
       column.forEach((cell) => {
         const cls = `heat-cell${cell.read ? ' read' : ''}${cell.future ? ' future' : ''}${cell.date === today ? ' today' : ''}`;
         const el = node('i', cls);
-        el.title = `${cell.date} · ${cell.future ? '还没到' : (cell.read ? '已读' : '未读')}`;
+        const entry = getEntry(cell.date);
+        if (entry && !cell.future) {
+          el.dataset.openReader = cell.date;
+          el.setAttribute('role', 'button');
+          el.title = `${cell.date} · ${cell.read ? '已读' : '未读'} · 点击阅读`;
+        } else {
+          el.title = `${cell.date} · ${cell.future ? '还没到' : (cell.read ? '已读' : '未读')}`;
+        }
         col.appendChild(el);
         if (!cell.future) { pastCount += 1; if (cell.read) readCount += 1; }
       });

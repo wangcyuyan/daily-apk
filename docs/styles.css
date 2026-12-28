@@ -1388,3 +1388,7 @@ html[data-theme="dark"][data-skin="slate"] {
   border-radius: 50%;
   background: var(--mao);
 }
+
+/* v13.5.0 热力图可点击 */
+i.heat-cell[data-open-reader] { cursor: pointer; }
+i.heat-cell[data-open-reader]:hover { border-color: var(--accent); }
