@@ -25,6 +25,16 @@
     return next;
   }
 
+  function totalFocusSeconds(records) {
+    const src = records && typeof records === 'object' && !Array.isArray(records) ? records : {};
+    let total = 0;
+    Object.entries(src).forEach(([date, secs]) => {
+      const n = Math.round(Number(secs) || 0);
+      if (validDate(date) && n > 0) total += n;
+    });
+    return total;
+  }
+
   function isoDate(d) {
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   }
@@ -1092,7 +1102,7 @@
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
-    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, normalizeReminder,
+    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, totalFocusSeconds, normalizeReminder,
     normalizeExcerpts, addExcerpt, removeExcerpt, filterExcerpts, pickExcerpt,
     shiftMonth, buildCalendar, normalizeSkin,
   };

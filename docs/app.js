@@ -31,7 +31,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '8.4.0';
+  const APP_VERSION = '8.5.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -1233,6 +1233,7 @@
       { label: '笔记', value: notesCount, unit: '篇' },
       { label: '阅读时长', value: minutes, unit: '分钟' },
       { label: '今日专注', value: Math.round((state.focus[today] || 0) / 60), unit: '分钟' },
+      { label: '累计专注', value: Math.round(Core.totalFocusSeconds(state.focus) / 60), unit: '分钟' },
     ];
     grid.replaceChildren();
     stats.forEach((item) => {

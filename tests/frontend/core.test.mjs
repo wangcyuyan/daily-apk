@@ -762,3 +762,9 @@ test('buildDayMarkdown renders both cards for one day (v7.7.0)', () => {
   assert.equal(Core.buildDayMarkdown(null), '');
   assert.equal(Core.buildDayMarkdown({ date: 'bad' }), '');
 });
+
+test('totalFocusSeconds sums valid focus records only (v8.5.0)', () => {
+  assert.equal(Core.totalFocusSeconds({ '2026-12-28': 180, '2026-12-27': 90, bad: 50, '2026-12-26': 0, '2026-12-25': '60' }), 330);
+  assert.equal(Core.totalFocusSeconds({}), 0);
+  assert.equal(Core.totalFocusSeconds(null), 0);
+});

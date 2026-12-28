@@ -2,6 +2,13 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [8.5.0] - 2026-12-28
+
+### 新增
+
+- **累计专注统计**：我的统计新增「累计专注」卡片，汇总全部专注计时分钟数（core 新增 `totalFocusSeconds`）。
+- 前端版本 8.4.0 → 8.5.0；Service Worker 版本 v35 → v36。
+
 ## [8.4.0] - 2026-12-28
 
 ### 新增
