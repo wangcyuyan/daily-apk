@@ -1,6 +1,6 @@
 # 每日一思 · 迭代记录（101 项）
 
-> 版本：v3.1.0 ｜ 日期：2026-12-28
+> 版本：v15.4.0 ｜ 日期：2026-12-28（v4.0.0 → v15.4.0 共 101 个大版本）
 > 每一项都对应当前仓库中的真实改动，并经过单元测试 / 数据校验 / 无头浏览器冒烟验证。
 
 ## 一、核心纯函数（1–17）
@@ -222,10 +222,11 @@
 | v15.1.0 | 分享目标去重 | 分享内容与已有摘录完全相同时提示不重复填表 |
 | v15.2.0 | 关闭弹层回位 | 阅读器关闭后恢复打开前的滚动位置 |
 | v15.3.0 | 卡片标签展示 | 卡片底部显示该条内容的标签 |
+| v15.4.0 | 第 101 次迭代里程碑 | 关于页里程碑说明 + 全站版本与文档收口 |
 
 ```bash
 python -m pytest -q                       # 18 passed
-node --test tests/frontend/core.test.mjs  # 45 passed
+node --test tests/frontend/core.test.mjs  # 58 passed
 python generator/validate_data.py docs/data.json --archive docs/archive.json
 node --check docs/core.js docs/app.js docs/sw.js
 ```
