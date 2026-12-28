@@ -1105,6 +1105,19 @@
     return SKINS.includes(value) ? value : 'paper';
   }
 
+  // ---------- 摘录本 Markdown 导出（v9.3.0） ----------
+  function buildExcerptsMarkdown(excerpts) {
+    const list = normalizeExcerpts(excerpts);
+    const lines = ['# 我的摘录', '', `> 导出日期：${todayISO()}`, ''];
+    if (!list.length) lines.push('（还没有摘录）', '');
+    list.forEach((ex) => {
+      lines.push(`> ${ex.text}`, '');
+      const meta = [ex.from, ex.ts ? ex.ts.slice(0, 10) : ''].filter(Boolean).join(' · ');
+      if (meta) lines.push(`— ${meta}`, '');
+    });
+    return lines.join('\n').trim() + '\n';
+  }
+
   return {
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
@@ -1116,6 +1129,6 @@
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
     filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, totalFocusSeconds, countUnread, normalizeReminder,
     normalizeExcerpts, addExcerpt, removeExcerpt, filterExcerpts, pickExcerpt,
-    shiftMonth, buildCalendar, normalizeSkin,
+    shiftMonth, buildCalendar, normalizeSkin, buildExcerptsMarkdown,
   };
 });

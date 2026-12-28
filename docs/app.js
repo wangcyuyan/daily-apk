@@ -32,7 +32,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '9.2.0';
+  const APP_VERSION = '9.3.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -2462,6 +2462,15 @@
     if (exportBtn) exportBtn.addEventListener('click', exportBackup);
     const exportMdBtn = $('#exportMdBtn');
     if (exportMdBtn) exportMdBtn.addEventListener('click', exportMarkdown);
+    const exportExcerptsBtn = $('#exportExcerptsBtn');
+    if (exportExcerptsBtn) exportExcerptsBtn.addEventListener('click', () => {
+      try {
+        const md = Core.buildExcerptsMarkdown(state.excerpts);
+        const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+        downloadBlob(`daily-apk-摘录-${Core.todayISO()}.md`, blob);
+        toast(`已导出摘录（${(state.excerpts || []).length} 条）`);
+      } catch (e) { toast('导出失败：' + (e.message || '浏览器不支持')); }
+    });
     const importInput = $('#importInput');
     if (importInput) importInput.addEventListener('change', async () => {
       const file = importInput.files && importInput.files[0];

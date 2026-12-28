@@ -795,3 +795,18 @@ test('totalFocusSeconds sums valid focus records only (v8.5.0)', () => {
   assert.equal(Core.totalFocusSeconds({}), 0);
   assert.equal(Core.totalFocusSeconds(null), 0);
 });
+
+test('buildExcerptsMarkdown renders excerpts with metadata (v9.3.0)', () => {
+  const md = Core.buildExcerptsMarkdown([
+    { text: '知行合一', from: '传习录', ts: '2026-12-28T08:00:00.000Z' },
+    { text: '实事求是', from: '', ts: '' },
+    { text: '', from: '空的' },
+  ]);
+  assert.match(md, /^# 我的摘录/);
+  assert.match(md, /> 知行合一/);
+  assert.match(md, /— 传习录 · 2026-12-28/);
+  assert.match(md, /> 实事求是/);
+  assert.doesNotMatch(md, /空的/);
+  assert.equal(Core.buildExcerptsMarkdown([]).includes('（还没有摘录）'), true);
+  assert.equal(Core.buildExcerptsMarkdown(null).includes('（还没有摘录）'), true);
+});
