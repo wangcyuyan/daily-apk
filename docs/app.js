@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '14.8.0';
+  const APP_VERSION = '14.9.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1486,6 +1486,7 @@
       if (readSet.has(entry.date)) { minutes += Core.readingMinutes(entry); readEntriesCount += 1; }
     });
     const notesCount = Object.values(state.notes).filter((note) => note && Core.validDate(note.date) && String(note.text || '').trim()).length;
+    const weekFocusSeconds = Core.weekDates(today).reduce((sum, d) => sum + (Number(state.focus[d]) || 0), 0);
     const stats = [
       { label: '连续阅读', value: Core.calcStreak(readDates, today), unit: '天' },
       { label: '最长连续', value: Core.calcLongestStreak(readDates), unit: '天' },
@@ -1495,6 +1496,7 @@
       { label: '阅读时长', value: minutes, unit: '分钟' },
       { label: '平均每期', value: readEntriesCount ? Math.round(minutes / readEntriesCount) : 0, unit: '分钟' },
       { label: '今日专注', value: Math.round((state.focus[today] || 0) / 60), unit: '分钟' },
+      { label: '本周专注', value: Math.round(weekFocusSeconds / 60), unit: '分钟' },
       { label: '累计专注', value: Math.round(Core.totalFocusSeconds(state.focus) / 60), unit: '分钟' },
       { label: '一用打卡', value: Object.values(state.done || {}).filter(Boolean).length, unit: '天' },
       { label: '最长一用', value: Core.calcLongestDoneStreak(state.done), unit: '天' },
