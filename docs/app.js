@@ -39,7 +39,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '11.5.0';
+  const APP_VERSION = '11.6.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -73,6 +73,7 @@
     readerReturnRoute: '#today',
     pendingReaderDate: null,
     read: new Set(),
+    recall: new Set(),
     favorites: {},
     notes: {},
     review: {},
@@ -532,6 +533,8 @@
     const article = node('article', `daily-card ${kind}`);
     article.dataset.kind = kind;
     article.dataset.date = entry.date;
+    const recallKey = `${entry.date}|${kind}`;
+    if (state.recall.has(recallKey)) article.classList.add('recall');
 
     const meta = node('div', 'card-meta');
     meta.appendChild(node('span', `tag-badge ${kind}`, label));
@@ -593,7 +596,11 @@
     const copyBtn = makeButton('tool-btn', '⧉ 复制文字', { 'data-copy-kind': kind, 'data-date': entry.date, 'aria-label': `复制${label}文字` });
     const shareBtn = makeButton('tool-btn', '▣ 生成分享图', { 'data-share-kind': kind, 'data-date': entry.date, 'aria-label': `生成${label}分享卡片` });
     const excerptBtn = makeButton('tool-btn', '✂ 存摘录', { 'data-save-excerpt-kind': kind, 'data-date': entry.date, 'aria-label': `把${label}原文存入摘录本` });
-    tools.append(favBtn, copyBtn, shareBtn, excerptBtn);
+    const recallOn = state.recall.has(recallKey);
+    const recallBtn = makeButton('tool-btn', recallOn ? '👁 显示内容' : '👁 遮住回忆', {
+      'data-recall-key': recallKey, 'aria-pressed': recallOn ? 'true' : 'false', 'aria-label': '遮住卡片内容，先自己回想一下',
+    });
+    tools.append(favBtn, copyBtn, shareBtn, excerptBtn, recallBtn);
     if (typeof navigator.share === 'function') {
       tools.append(makeButton('tool-btn', '↗ 分享', {
         'data-share-text-kind': kind, 'data-date': entry.date, 'aria-label': `系统分享${label}`,
@@ -3256,6 +3263,16 @@
             toast('已恢复笔记');
           },
         });
+        return;
+      }
+      if (target.dataset.recallKey) {
+        const key = target.dataset.recallKey;
+        const card = target.closest('.daily-card');
+        if (state.recall.has(key)) state.recall.delete(key); else state.recall.add(key);
+        const on = state.recall.has(key);
+        if (card) card.classList.toggle('recall', on);
+        target.textContent = on ? '👁 显示内容' : '👁 遮住回忆';
+        target.setAttribute('aria-pressed', on ? 'true' : 'false');
         return;
       }
       if (target.dataset.copyExcerpt !== undefined) {

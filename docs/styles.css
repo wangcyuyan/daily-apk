@@ -1272,3 +1272,10 @@ html[data-theme="dark"][data-skin="indigo"] {
 /* v11.3.0 按日期直达 */
 .date-jump { font-family: inherit; cursor: pointer; }
 .date-jump:hover { background: var(--surface-3); }
+
+/* v11.6.0 回想模式 */
+.daily-card.recall .card-title,
+.daily-card.recall .quote,
+.daily-card.recall .plain-block,
+.daily-card.recall .practice-grid,
+.daily-card.recall .card-source { filter: blur(0.4rem); opacity: 0.5; pointer-events: none; user-select: none; }
