@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '15.2.0';
+  const APP_VERSION = '15.3.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -613,6 +613,13 @@
       source.appendChild(node('span', null, card.source || '待考'));
     }
     article.appendChild(source);
+
+    const tagList = Array.isArray(card.tags) ? card.tags.filter(Boolean) : [];
+    if (tagList.length) {
+      const tagRow = node('div', 'card-tag-row');
+      tagList.forEach((tag) => tagRow.appendChild(node('span', 'mini-tag ghost', `#${tag}`)));
+      article.appendChild(tagRow);
+    }
 
     const tools = node('div', 'card-tools');
     const favBtn = makeButton(`tool-btn fav-btn${isFav ? ' active' : ''}`, isFav ? '★ 已收藏' : '☆ 收藏', {

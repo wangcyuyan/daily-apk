@@ -1411,3 +1411,10 @@ body.modal-open .scroll-progress { opacity: 0; }
 .history-item{display:inline-flex;align-items:center;gap:0}
 .history-del{border:0;background:none;color:var(--muted);font-size:.9rem;line-height:1;padding:0 .25rem;cursor:pointer}
 .history-del:hover{color:var(--danger)}
+/* v15.3.0 卡片标签 */
+.card-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
