@@ -1268,3 +1268,7 @@ html[data-theme="dark"][data-skin="indigo"] {
 }
 .to-top:hover { border-color: var(--accent); color: var(--accent-ink); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* v11.3.0 按日期直达 */
+.date-jump { font-family: inherit; cursor: pointer; }
+.date-jump:hover { background: var(--surface-3); }

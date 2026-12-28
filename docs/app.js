@@ -39,7 +39,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '11.2.0';
+  const APP_VERSION = '11.3.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -2846,6 +2846,14 @@
     });
     const randomBtn = $('#randomBtn');
     if (randomBtn) randomBtn.addEventListener('click', openRandomEntry);
+    const dateJump = $('#dateJump');
+    if (dateJump) dateJump.addEventListener('change', () => {
+      const date = dateJump.value;
+      if (!date) return;
+      if (!state.archive.some((e) => e.date === date)) { toast('这一天还没有内容'); return; }
+      dateJump.value = '';
+      openReader(date);
+    });
     const refreshBtn = $('#refreshBtn');
     if (refreshBtn) refreshBtn.addEventListener('click', async () => {
       refreshBtn.disabled = true;
