@@ -428,7 +428,7 @@ test('buildAchievements derives badges from reading activity', () => {
   const favorites = { '2026-12-21:mao': {}, '2026-12-22:psychology': {} };
   const badges = Core.buildAchievements({ readDates, favorites, notes, today: '2026-12-27' });
   const map = Object.fromEntries(badges.map((b) => [b.id, b]));
-  assert.equal(badges.length, 12);
+  assert.equal(badges.length, 15);
   assert.equal(map['first-read'].earned, true);
   assert.equal(map['streak-7'].earned, true);
   assert.equal(map['full-week'].earned, true);
@@ -437,7 +437,11 @@ test('buildAchievements derives badges from reading activity', () => {
   assert.equal(map['note-3'].progress, 2);
   assert.equal(map['favorite-5'].progress, 2);
   assert.equal(map['streak-30'].earned, false);
-  assert.equal(Core.buildAchievements({}).length, 12);
+  assert.equal(Core.buildAchievements({}).length, 15);
+  const more = Object.fromEntries(Core.buildAchievements({ done: { '2026-12-01': true, '2026-12-02': true }, excerpts: [{ text: 'a' }, { text: 'b' }], focus: { '2026-12-01': 600 } }).map((b) => [b.id, b]));
+  assert.equal(more['done-10'].progress, 2);
+  assert.equal(more['excerpt-10'].progress, 2);
+  assert.equal(more['focus-60'].progress, 10);
 });
 
 test('buildMonthlyReport and buildMonthlyMarkdown summarize a month', () => {

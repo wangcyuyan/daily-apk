@@ -957,6 +957,10 @@
     }).length;
     const wp = weekProgress(reads, today);
     const longest = calcLongestStreak(reads);
+    const doneObj = data.done && typeof data.done === 'object' && !Array.isArray(data.done) ? data.done : {};
+    const doneDays = Object.keys(doneObj).filter((d) => doneObj[d] && validDate(d)).length;
+    const excerptCount = normalizeExcerpts(data.excerpts).length;
+    const focusMinutes = Math.round(totalFocusSeconds(data.focus) / 60);
     const defs = [
       { id: 'first-read', icon: '🌱', title: '第一次翻开', description: '完成第一次阅读打卡', progress: reads.length, target: 1 },
       { id: 'streak-3', icon: '🔥', title: '三日不断', description: '最长连续阅读 3 天', progress: longest, target: 3 },
@@ -970,6 +974,9 @@
       { id: 'note-3', icon: '✍️', title: '开始记录', description: '写下 3 篇笔记', progress: notes, target: 3 },
       { id: 'note-10', icon: '📝', title: '思有所得', description: '写下 10 篇笔记', progress: notes, target: 10 },
       { id: 'full-week', icon: '🗓', title: '周周满勤', description: '一周读满 7 天', progress: wp.daysRead, target: 7 },
+      { id: 'done-10', icon: '✅', title: '知行合一', description: '完成 10 天今日一用', progress: doneDays, target: 10 },
+      { id: 'excerpt-10', icon: '✂️', title: '摘录十句', description: '摘录 10 条喜欢的句子', progress: excerptCount, target: 10 },
+      { id: 'focus-60', icon: '⏱', title: '专注一小时', description: '累计专注 60 分钟', progress: focusMinutes, target: 60 },
     ];
     return defs.map((d) => ({
       id: d.id, icon: d.icon, title: d.title, description: d.description,
