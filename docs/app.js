@@ -30,7 +30,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '8.0.0';
+  const APP_VERSION = '8.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -2466,6 +2466,8 @@
           const target = e.key === 'ArrowLeft' ? neighbor.prev : neighbor.next;
           if (target) { e.preventDefault(); openReader(target, { pushRoute: false }); }
         }
+        if (e.key === '+' || e.key === '=') { e.preventDefault(); changeFont(1); return; }
+        if (e.key === '-' || e.key === '_') { e.preventDefault(); changeFont(-1); return; }
         return;
       }
       if (isEditing()) return;
