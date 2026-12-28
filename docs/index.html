@@ -28,6 +28,10 @@
         var steps = [0.94, 1, 1.08, 1.16];
         if (!Number.isFinite(font) || font < 0 || font > 3) font = 1;
         document.documentElement.style.setProperty('--text-scale', String(steps[Math.round(font)]));
+        var savedSkin = localStorage.getItem('dfh:skin');
+        try { savedSkin = JSON.parse(savedSkin || 'null'); } catch (e2) { savedSkin = null; }
+        var skins = ['paper', 'jade', 'amber', 'indigo'];
+        document.documentElement.dataset.skin = skins.indexOf(savedSkin) >= 0 ? savedSkin : 'paper';
       } catch (e) { /* 隐私模式下忽略 */ }
     })();
   </script>
@@ -278,6 +282,15 @@
           <div class="setting-row">
             <span>外观主题</span>
             <button type="button" class="btn ghost small" id="themeBtn2">主题：跟随系统</button>
+          </div>
+          <div class="setting-row">
+            <span>配色皮肤</span>
+            <div class="skin-chips" role="group" aria-label="配色皮肤">
+              <button type="button" class="skin-chip" data-skin-pick="paper" aria-pressed="true">宣纸</button>
+              <button type="button" class="skin-chip" data-skin-pick="jade" aria-pressed="false">青瓷</button>
+              <button type="button" class="skin-chip" data-skin-pick="amber" aria-pressed="false">暖阳</button>
+              <button type="button" class="skin-chip" data-skin-pick="indigo" aria-pressed="false">靛蓝</button>
+            </div>
           </div>
           <div class="setting-row">
             <span>离线缓存</span>

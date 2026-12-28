@@ -23,12 +23,14 @@
     reminderLast: 'dfh:reminderLast',
     focus: 'dfh:focus',
     excerpts: 'dfh:excerpts',
+    skin: 'dfh:skin',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
+  const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '7.1.0';
+  const APP_VERSION = '7.2.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -70,6 +72,7 @@
     reminderLast: '',
     theme: 'light',
     font: 1,
+    skin: 'paper',
     installPrompt: null,
     noteTimer: null,
     focusUntil: 0,
@@ -122,6 +125,7 @@
     state.theme = ['auto', 'light', 'dark'].includes(savedTheme) ? savedTheme : 'auto';
     const font = Number(storageGet(KEYS.font, 1));
     state.font = Number.isFinite(font) && font >= 0 && font <= 3 ? Math.round(font) : 1;
+    state.skin = Core.normalizeSkin(storageGet(KEYS.skin, null));
   }
 
   function saveUserData() {
@@ -198,6 +202,23 @@
     state.font = Math.max(0, Math.min(FONT_STEPS.length - 1, state.font + delta));
     storageSet(KEYS.font, state.font);
     applyFont();
+  }
+
+  function applySkin() {
+    const skin = Core.normalizeSkin(state.skin);
+    document.documentElement.dataset.skin = skin;
+    $$('[data-skin-pick]').forEach((btn) => {
+      const active = btn.dataset.skinPick === skin;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function pickSkin(skin) {
+    state.skin = Core.normalizeSkin(skin);
+    storageSet(KEYS.skin, state.skin);
+    applySkin();
+    toast(`配色：${SKIN_LABELS[state.skin] || state.skin}`);
   }
 
   // ---------- 小工具 ----------
@@ -2229,6 +2250,7 @@
     const clearBtn = $('#clearBtn');
     if (clearBtn) clearBtn.addEventListener('click', clearLocalData);
     $$('[data-font-delta]').forEach((btn) => btn.addEventListener('click', () => changeFont(Number(btn.dataset.fontDelta))));
+    $$('[data-skin-pick]').forEach((btn) => btn.addEventListener('click', () => pickSkin(btn.dataset.skinPick)));
     const closeReaderBtn = $('#closeReaderBtn');
     if (closeReaderBtn) closeReaderBtn.addEventListener('click', closeReader);
     const modal = $('#readerModal');
@@ -2520,6 +2542,7 @@
     loadPrefs();
     applyTheme();
     applyFont();
+    applySkin();
     const versionEl = $('#appVersion');
     if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
     bindEvents();

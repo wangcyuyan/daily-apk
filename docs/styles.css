@@ -1113,3 +1113,88 @@ button.cal-cell:hover { border-color: var(--accent); }
 .cal-cell.read { background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
 .cal-cell.today { border-color: var(--accent); }
 .cal-cell.future { opacity: 0.45; }
+
+/* v7.2.0 配色皮肤 */
+html[data-skin="jade"] {
+  --bg: #eef4ef;
+  --bg-deep: #e0ece4;
+  --surface: #fbfdfb;
+  --surface-2: #f2f8f4;
+  --surface-3: #e6f0ea;
+  --line: rgba(20, 60, 48, 0.12);
+  --line-strong: rgba(20, 60, 48, 0.22);
+  --accent: #2a7f6f;
+  --accent-strong: #1f6356;
+  --accent-soft: #d8ede4;
+  --accent-ink: #1b574c;
+}
+html[data-skin="amber"] {
+  --bg: #f7efe0;
+  --bg-deep: #efe2cd;
+  --surface: #fffaf0;
+  --surface-2: #fbf3e3;
+  --surface-3: #f4e8d2;
+  --line: rgba(80, 50, 10, 0.13);
+  --line-strong: rgba(80, 50, 10, 0.24);
+  --accent: #b06a1f;
+  --accent-strong: #8a5113;
+  --accent-soft: #f6e4c8;
+  --accent-ink: #7a4311;
+}
+html[data-skin="indigo"] {
+  --bg: #eceefa;
+  --bg-deep: #dfe3f3;
+  --surface: #fafbff;
+  --surface-2: #f1f3fc;
+  --surface-3: #e5e8f7;
+  --line: rgba(30, 40, 90, 0.13);
+  --line-strong: rgba(30, 40, 90, 0.24);
+  --accent: #4a5aab;
+  --accent-strong: #36448a;
+  --accent-soft: #e0e5f8;
+  --accent-ink: #2f3c7a;
+}
+html[data-theme="dark"][data-skin="jade"] {
+  --bg: #0f1714;
+  --bg-deep: #0a100e;
+  --surface: #17211e;
+  --surface-2: #1c2824;
+  --surface-3: #223029;
+  --accent: #5cc3a8;
+  --accent-strong: #86dcc5;
+  --accent-soft: rgba(92, 195, 168, 0.15);
+  --accent-ink: #94e2cd;
+}
+html[data-theme="dark"][data-skin="amber"] {
+  --bg: #18140f;
+  --bg-deep: #100d09;
+  --surface: #231d16;
+  --surface-2: #2a2219;
+  --surface-3: #32281d;
+  --accent: #d99a4e;
+  --accent-strong: #f0b56c;
+  --accent-soft: rgba(217, 154, 78, 0.16);
+  --accent-ink: #f3bd7d;
+}
+html[data-theme="dark"][data-skin="indigo"] {
+  --bg: #11131f;
+  --bg-deep: #0b0d16;
+  --surface: #1a1d2e;
+  --surface-2: #20243a;
+  --surface-3: #272c46;
+  --accent: #8a9bf0;
+  --accent-strong: #a9b8ff;
+  --accent-soft: rgba(138, 155, 240, 0.16);
+  --accent-ink: #b6c2ff;
+}
+.skin-chips { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; }
+.skin-chip {
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+.skin-chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }

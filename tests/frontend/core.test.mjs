@@ -681,3 +681,14 @@ test('buildCalendar builds a Monday-first month grid with read marks (v7.1.0)', 
   assert.deepEqual(Core.shiftMonth(2026, 11, 1), { year: 2027, month: 0 });
   assert.deepEqual(Core.shiftMonth(2026, 5, 0), { year: 2026, month: 5 });
 });
+
+test('normalizeSkin accepts only known skins (v7.2.0)', () => {
+  assert.equal(Core.normalizeSkin('jade'), 'jade');
+  assert.equal(Core.normalizeSkin('amber'), 'amber');
+  assert.equal(Core.normalizeSkin('indigo'), 'indigo');
+  assert.equal(Core.normalizeSkin('paper'), 'paper');
+  assert.equal(Core.normalizeSkin('neon'), 'paper');
+  assert.equal(Core.normalizeSkin(null), 'paper');
+  assert.equal(Core.normalizeSkin(undefined), 'paper');
+  assert.equal(Core.normalizeSkin(42), 'paper');
+});
