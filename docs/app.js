@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '12.7.0';
+  const APP_VERSION = '12.8.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1786,6 +1786,7 @@
     updateMineSearchUi();
     renderReminder();
     renderLastBackup();
+    renderStorageUsage();
     const offline = $('#offlineInfo');
     if (offline) {
       offline.textContent = state.archive.length
@@ -1801,6 +1802,21 @@
     el.textContent = iso
       ? `上次备份：${formatDateTime(iso)} · 建议定期导出，换设备时可一键导入`
       : '还没导出过备份。建议定期导出，换设备时可一键导入。';
+  }
+
+  function renderStorageUsage() {
+    const el = $('#storageUsage');
+    if (!el) return;
+    let bytes = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith('dfh:')) continue;
+        const value = localStorage.getItem(key) || '';
+        bytes += (key.length + value.length) * 2;
+      }
+    } catch (e) { /* ignore */ }
+    el.textContent = bytes ? `${(bytes / 1024).toFixed(1)} KB（约）` : '0 KB';
   }
 
   function updateMineSearchUi() {
