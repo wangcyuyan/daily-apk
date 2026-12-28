@@ -28,6 +28,7 @@
     fontFamily: 'dfh:fontFamily',
     lineHeight: 'dfh:lineHeight',
     lastRead: 'dfh:lastRead',
+    speechRate: 'dfh:speechRate',
     milestones: 'dfh:milestones',
     goalCelebrated: 'dfh:goalCelebrated',
     done: 'dfh:done',
@@ -38,10 +39,11 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '11.0.0';
+  const APP_VERSION = '11.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
+  const SPEECH_RATES = [0.8, 1, 1.2, 1.5];
   let refreshBusy = false;
   let renderedKey = '';
   let toastTimer = null;
@@ -89,6 +91,7 @@
     skin: 'paper',
     fontFamily: 'serif',
     lineHeight: 1.85,
+    speechRate: 1,
     installPrompt: null,
     noteTimer: null,
     focusUntil: 0,
@@ -157,6 +160,8 @@
     state.fontFamily = storageGet(KEYS.fontFamily, null) === 'sans' ? 'sans' : 'serif';
     const lineHeight = Number(storageGet(KEYS.lineHeight, 1.85));
     state.lineHeight = LINE_HEIGHTS.includes(lineHeight) ? lineHeight : 1.85;
+    const speechRate = Number(storageGet(KEYS.speechRate, 1));
+    state.speechRate = SPEECH_RATES.includes(speechRate) ? speechRate : 1;
   }
 
   function saveUserData() {
@@ -286,6 +291,23 @@
     storageSet(KEYS.lineHeight, next);
     applyLineHeight();
     toast(`行距：${next === 1.65 ? '紧凑' : next === 2.15 ? '宽松' : '标准'}`);
+  }
+
+  function applySpeechRate() {
+    $$('[data-speech-rate]').forEach((btn) => {
+      const active = Math.abs(Number(btn.dataset.speechRate) - state.speechRate) < 0.001;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function pickSpeechRate(value) {
+    const next = Number(value);
+    if (!SPEECH_RATES.includes(next)) return;
+    state.speechRate = next;
+    storageSet(KEYS.speechRate, next);
+    applySpeechRate();
+    toast(`朗读语速：${next}×`);
   }
 
   // ---------- 小工具 ----------
@@ -865,7 +887,7 @@
     if (!text) { toast('没有可朗读的内容'); return; }
     const utterance = new window.SpeechSynthesisUtterance(text);
     utterance.lang = 'zh-CN';
-    utterance.rate = 1;
+    utterance.rate = state.speechRate;
     try {
       const voices = typeof synth.getVoices === 'function' ? synth.getVoices() : [];
       const voice = voices.find((v) => /^zh[-_]CN/i.test(v.lang)) || voices.find((v) => /^zh/i.test(v.lang));
@@ -2800,6 +2822,7 @@
     $$('[data-skin-pick]').forEach((btn) => btn.addEventListener('click', () => pickSkin(btn.dataset.skinPick)));
     $$('[data-line-height]').forEach((btn) => btn.addEventListener('click', () => pickLineHeight(btn.dataset.lineHeight)));
     $$('[data-font-family]').forEach((btn) => btn.addEventListener('click', () => pickFontFamily(btn.dataset.fontFamily)));
+    $$('[data-speech-rate]').forEach((btn) => btn.addEventListener('click', () => pickSpeechRate(btn.dataset.speechRate)));
     const closeReaderBtn = $('#closeReaderBtn');
     if (closeReaderBtn) closeReaderBtn.addEventListener('click', closeReader);
     const modal = $('#readerModal');
@@ -3217,6 +3240,7 @@
     applySkin();
     applyFontFamily();
     applyLineHeight();
+    applySpeechRate();
     const versionEl = $('#appVersion');
     if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
     bindEvents();
