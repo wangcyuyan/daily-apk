@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '13.2.0';
+  const APP_VERSION = '13.3.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -3045,6 +3045,12 @@
         downloadBlob(`daily-apk-摘录-${Core.todayISO()}.md`, blob);
         toast(`已导出摘录（${(state.excerpts || []).length} 条）`);
       } catch (e) { toast('导出失败：' + (e.message || '浏览器不支持')); }
+    });
+    const copyExcerptsBtn = $('#copyExcerptsBtn');
+    if (copyExcerptsBtn) copyExcerptsBtn.addEventListener('click', async () => {
+      if (!(state.excerpts || []).length) { toast('还没有摘录可复制'); return; }
+      const ok = await copyText(Core.buildExcerptsMarkdown(state.excerpts));
+      toast(ok ? `已复制 ${state.excerpts.length} 条摘录` : '复制失败');
     });
     const importInput = $('#importInput');
     if (importInput) importInput.addEventListener('change', async () => {
