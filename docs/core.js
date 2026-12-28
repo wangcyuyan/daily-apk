@@ -1011,6 +1011,19 @@
     });
   }
 
+  // ---------- 每日摘录（v7.6.0） ----------
+  function pickExcerpt(excerpts, seed) {
+    const list = (Array.isArray(excerpts) ? excerpts : []).filter((item) => item && typeof item.text === 'string' && item.text.trim());
+    if (!list.length) return null;
+    const key = String(seed == null ? '' : seed);
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i += 1) {
+      h ^= key.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return list[Math.abs(h) % list.length];
+  }
+
   // ---------- 打卡日历（v7.1.0） ----------
   function shiftMonth(year, monthIndex, delta) {
     const d = new Date(Date.UTC(Number(year) || 1970, (Number(monthIndex) || 0) + Math.round(Number(delta) || 0), 1));
@@ -1063,7 +1076,7 @@
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
     filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, normalizeReminder,
-    normalizeExcerpts, addExcerpt, removeExcerpt, filterExcerpts,
+    normalizeExcerpts, addExcerpt, removeExcerpt, filterExcerpts, pickExcerpt,
     shiftMonth, buildCalendar, normalizeSkin,
   };
 });

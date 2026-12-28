@@ -30,7 +30,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '7.5.0';
+  const APP_VERSION = '7.6.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -80,6 +80,7 @@
     focusStart: 0,
     focus: {},
     excerpts: [],
+    excerptSpotlightSeed: 0,
     calendarMonth: '',
   };
 
@@ -517,6 +518,7 @@
     const data = state.data;
     const today = Core.todayISO();
     const progress = Core.weekProgress(readDatesArray(), today);
+    renderTodayExcerpt();
 
     if (!data) {
       banner.hidden = true;
@@ -566,6 +568,20 @@
     }
     $('#noteStatus').textContent = note && note.text ? `已保存 ${formatTime(note.updatedAt)}` : '仅保存在本机';
     renderReview();
+  }
+
+  function renderTodayExcerpt() {
+    const card = $('#todayExcerptCard');
+    if (!card) return;
+    const list = state.excerpts || [];
+    if (!list.length || !state.data) { card.hidden = true; return; }
+    const picked = Core.pickExcerpt(list, `${Core.todayISO()}#${state.excerptSpotlightSeed}`);
+    if (!picked) { card.hidden = true; return; }
+    card.hidden = false;
+    const textEl = $('#todayExcerptText');
+    const fromEl = $('#todayExcerptFrom');
+    if (textEl) textEl.textContent = picked.text;
+    if (fromEl) fromEl.textContent = picked.from ? `—— ${picked.from}` : '来自我的摘录本';
   }
 
   function renderReview() {
@@ -1496,6 +1512,7 @@
 
   // ---------- 我的摘录（v7.0.0） ----------
   function renderExcerpts() {
+    renderTodayExcerpt();
     const list = $('#excerptsList');
     const count = $('#excerptsCount');
     if (!list || !count) return;
@@ -2389,6 +2406,11 @@
         : null;
       if (!target) return;
 
+      if (target.id === 'todayExcerptSwap') {
+        state.excerptSpotlightSeed += 1;
+        renderTodayExcerpt();
+        return;
+      }
       if (target.dataset.reviewRate) {
         const date = target.dataset.reviewDate;
         const record = state.review[date];

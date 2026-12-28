@@ -145,10 +145,11 @@
 | v7.3.0 | 搜索操作符 | `is:fav / is:unread / is:read / is:note` 与关键词、标签、月份叠加过滤 |
 | v7.4.0 | 备份 v6 | 备份携带主题 / 字号 / 皮肤设置，导入后自动应用；兼容旧备份 |
 | v7.5.0 | 摘录存图 | 每条摘录可生成 1080px 暖纸风 PNG 卡片并下载分享 |
+| v7.6.0 | 今日摘录 | `pickExcerpt`；今日页从摘录本按日期挑一条展示，可点「换一条」 |
 
 ```bash
 python -m pytest -q                       # 18 passed
-node --test tests/frontend/core.test.mjs  # 37 passed
+node --test tests/frontend/core.test.mjs  # 44 passed
 python generator/validate_data.py docs/data.json --archive docs/archive.json
 node --check docs/core.js docs/app.js docs/sw.js
 ```

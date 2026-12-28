@@ -735,3 +735,15 @@ test('normalizeBackup and mergeUserData carry appearance settings (v7.4.0)', () 
   );
   assert.deepEqual(merged.data.settings, { theme: 'dark', font: 1, skin: 'amber' });
 });
+
+test('pickExcerpt picks stably by seed and ignores empty lists (v7.6.0)', () => {
+  assert.equal(Core.pickExcerpt([], '2026-12-28'), null);
+  assert.equal(Core.pickExcerpt(null, 'x'), null);
+  assert.equal(Core.pickExcerpt([{ text: '   ' }, { text: '' }], 'x'), null);
+  const list = [{ text: 'A' }, { text: 'B' }, { text: 'C' }];
+  const first = Core.pickExcerpt(list, '2026-12-28#0');
+  assert.ok(list.includes(first));
+  assert.equal(Core.pickExcerpt(list, '2026-12-28#0'), first);
+  const seen = new Set(Array.from({ length: 30 }, (_, i) => Core.pickExcerpt(list, `seed-${i}`).text));
+  assert.ok(seen.size > 1);
+});
