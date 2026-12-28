@@ -39,7 +39,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '11.7.0';
+  const APP_VERSION = '11.8.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1599,6 +1599,7 @@
       row.appendChild(main);
       const actions = node('div', 'saved-actions');
       if (getEntry(note.date)) actions.appendChild(makeButton('link-btn', '查看当日', { 'data-open-reader': note.date }));
+      actions.appendChild(makeButton('link-btn', '复制', { 'data-copy-note': note.date, 'aria-label': `复制 ${note.date} 的笔记` }));
       actions.appendChild(makeButton('link-btn danger-link', '删除', { 'data-remove-note': note.date }));
       row.appendChild(actions);
       list.appendChild(row);
@@ -3251,6 +3252,13 @@
             toast('已恢复收藏');
           },
         });
+        return;
+      }
+      if (target.dataset.copyNote) {
+        const note = state.notes[target.dataset.copyNote];
+        if (!note) return;
+        const ok = await copyText(`${Core.longDate(note.date)}\n${note.text}`);
+        toast(ok ? '笔记已复制' : '复制失败');
         return;
       }
       if (target.dataset.removeNote) {
