@@ -1043,3 +1043,6 @@ i.heat-cell.today { outline: 2px solid color-mix(in srgb, var(--accent) 55%, tra
   font-size: 0.82rem;
 }
 .reminder-time:disabled { opacity: 0.55; }
+
+/* v5.8.0 专注计时 */
+.reader-focus { font-size: 0.78rem; font-weight: 700; color: var(--accent-ink); }

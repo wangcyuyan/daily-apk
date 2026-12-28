@@ -9,6 +9,11 @@
 
   function pad2(n) { return String(n).padStart(2, '0'); }
 
+  function formatMMSS(seconds) {
+    const n = Math.max(0, Math.floor(Number(seconds) || 0));
+    return `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}`;
+  }
+
   function isoDate(d) {
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   }
@@ -870,6 +875,6 @@
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
-    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue,
+    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS,
   };
 });

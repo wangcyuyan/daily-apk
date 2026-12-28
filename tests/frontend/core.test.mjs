@@ -558,3 +558,12 @@ test('reminderDue fires once per day after the chosen time', () => {
   assert.equal(Core.reminderDue({ enabled: true, time: 'bad' }, '', '2026-12-28', '08:00'), true);
   assert.equal(Core.reminderDue(null, '', '2026-12-28', '09:00'), false);
 });
+
+test('formatMMSS formats remaining seconds', () => {
+  assert.equal(Core.formatMMSS(0), '00:00');
+  assert.equal(Core.formatMMSS(59), '00:59');
+  assert.equal(Core.formatMMSS(180), '03:00');
+  assert.equal(Core.formatMMSS(61.9), '01:01');
+  assert.equal(Core.formatMMSS(-5), '00:00');
+  assert.equal(Core.formatMMSS('abc'), '00:00');
+});

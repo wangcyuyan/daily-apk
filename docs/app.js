@@ -26,9 +26,10 @@
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '5.7.0';
+  const APP_VERSION = '5.8.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
+  const FOCUS_MS = 3 * 60 * 1000;
   let refreshBusy = false;
   let renderedKey = '';
   let toastTimer = null;
@@ -69,6 +70,8 @@
     font: 1,
     installPrompt: null,
     noteTimer: null,
+    focusUntil: 0,
+    focusTimer: null,
   };
 
   // ---------- 存储 ----------
@@ -998,6 +1001,7 @@
     );
     updateReaderReadButton();
     updateReaderNav();
+    renderFocusButton();
     const modal = $('#readerModal');
     modal.hidden = false;
     document.body.classList.add('modal-open');
@@ -1037,6 +1041,7 @@
 
   function hideReader() {
     stopSpeech(true);
+    stopFocus(true);
     const modal = $('#readerModal');
     if (!modal || modal.hidden) return;
     saveReaderPosition();
@@ -1068,6 +1073,57 @@
     const target = state.readerReturnFocus;
     state.readerReturnFocus = null;
     if (target && typeof target.focus === 'function' && document.contains(target)) target.focus();
+  }
+
+  // ---------- 专注计时（v5.8.0） ----------
+  function focusRemaining() {
+    return state.focusUntil ? Math.max(0, Math.ceil((state.focusUntil - Date.now()) / 1000)) : 0;
+  }
+
+  function renderFocusButton() {
+    const btn = $('#readerFocusBtn');
+    const label = $('#readerFocus');
+    const running = state.focusUntil > 0;
+    if (btn) btn.textContent = running ? '⏹ 结束专注' : '⏱ 专注 3 分钟';
+    if (label) {
+      label.textContent = running ? `专注中 ${Core.formatMMSS(focusRemaining())}` : '';
+      label.hidden = !running;
+    }
+  }
+
+  function stopFocusTimer() {
+    if (state.focusTimer) { clearInterval(state.focusTimer); state.focusTimer = null; }
+  }
+
+  function stopFocus(silent) {
+    const running = state.focusUntil > 0;
+    state.focusUntil = 0;
+    stopFocusTimer();
+    renderFocusButton();
+    if (!silent && running) toast('已结束专注');
+  }
+
+  function startFocus() {
+    state.focusUntil = Date.now() + FOCUS_MS;
+    stopFocusTimer();
+    state.focusTimer = setInterval(() => {
+      const remaining = Math.ceil((state.focusUntil - Date.now()) / 1000);
+      if (!state.readerDate || remaining <= 0) {
+        state.focusUntil = 0;
+        stopFocusTimer();
+        renderFocusButton();
+        if (state.readerDate) toast('专注完成，今天读得更扎实了');
+        return;
+      }
+      renderFocusButton();
+    }, 500);
+    renderFocusButton();
+    toast('开始 3 分钟专注阅读');
+  }
+
+  function toggleFocus() {
+    if (state.focusUntil > 0) stopFocus(false);
+    else startFocus();
   }
 
   // ---------- 我的视图 ----------
@@ -2042,6 +2098,8 @@
       const ok = await copyText(shareUrlFor(state.readerDate));
       toast(ok ? '本期链接已复制' : '复制失败，请手动复制地址栏链接');
     });
+    const readerFocusBtn = $('#readerFocusBtn');
+    if (readerFocusBtn) readerFocusBtn.addEventListener('click', toggleFocus);
     const readerScroll = $('#readerModal');
     if (readerScroll) readerScroll.addEventListener('scroll', () => {
       const max = readerScroll.scrollHeight - readerScroll.clientHeight;
