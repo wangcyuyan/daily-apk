@@ -20,7 +20,7 @@
     (function () {
       try {
         var savedTheme = JSON.parse(localStorage.getItem('dfh:theme') || 'null');
-        var dark = savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var dark = savedTheme === 'dark' || ((savedTheme === 'auto' || !savedTheme) && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         var meta = document.getElementById('metaTheme');
         if (meta) meta.setAttribute('content', dark ? '#14181b' : '#f5f1e8');
@@ -56,7 +56,7 @@
       </a>
       <div class="top-actions">
         <button class="icon-btn install-btn" id="installBtn" type="button" hidden title="安装到桌面">安装</button>
-        <button class="icon-btn" id="themeBtn" type="button" aria-label="切换浅色或深色主题" title="切换主题">☾</button>
+            <button class="icon-btn" id="themeBtn" type="button" aria-label="切换主题（跟随系统 / 浅色 / 深色）" title="切换主题">◐</button>
       </div>
     </header>
 
@@ -237,7 +237,7 @@
           </div>
           <div class="setting-row">
             <span>外观主题</span>
-            <button type="button" class="btn ghost small" id="themeBtn2">切换深色 / 浅色</button>
+            <button type="button" class="btn ghost small" id="themeBtn2">主题：跟随系统</button>
           </div>
           <div class="setting-row">
             <span>离线缓存</span>

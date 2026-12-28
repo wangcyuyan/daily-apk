@@ -21,8 +21,9 @@
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
+  const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '5.0.0';
+  const APP_VERSION = '5.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -92,9 +93,7 @@
     state.searchHistory = Core.addSearchHistory(storageGet(KEYS.history, []), '', 8);
 
     const savedTheme = storageGet(KEYS.theme, null);
-    state.theme = savedTheme === 'dark' || savedTheme === 'light'
-      ? savedTheme
-      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    state.theme = ['auto', 'light', 'dark'].includes(savedTheme) ? savedTheme : 'auto';
     const font = Number(storageGet(KEYS.font, 1));
     state.font = Number.isFinite(font) && font >= 0 && font <= 3 ? Math.round(font) : 1;
   }
@@ -126,24 +125,34 @@
   }
 
   // ---------- 外观 ----------
-  function applyTheme() {
-    document.documentElement.dataset.theme = state.theme;
-    const btn = $('#themeBtn');
-    if (btn) {
-      btn.textContent = state.theme === 'dark' ? '☀' : '☾';
-      btn.title = state.theme === 'dark' ? '切换到浅色' : '切换到深色';
-      btn.setAttribute('aria-pressed', state.theme === 'dark' ? 'true' : 'false');
+  function effectiveTheme() {
+    if (state.theme === 'auto') {
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
-    const btn2 = $('#themeBtn2');
-    if (btn2) btn2.textContent = state.theme === 'dark' ? '切换到浅色主题' : '切换到深色主题';
-    const meta = $('#metaTheme');
-    if (meta) meta.setAttribute('content', state.theme === 'dark' ? '#14181b' : '#f5f1e8');
+    return state.theme === 'dark' ? 'dark' : 'light';
   }
 
-  function toggleTheme() {
-    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  function applyTheme() {
+    const theme = effectiveTheme();
+    document.documentElement.dataset.theme = theme;
+    const btn = $('#themeBtn');
+    if (btn) {
+      btn.textContent = state.theme === 'auto' ? '◐' : (theme === 'dark' ? '☀' : '☾');
+      btn.title = `主题：${THEME_LABELS[state.theme]}（点击切换）`;
+      btn.setAttribute('aria-pressed', state.theme === 'auto' ? 'false' : (theme === 'dark' ? 'true' : 'false'));
+    }
+    const btn2 = $('#themeBtn2');
+    if (btn2) btn2.textContent = `主题：${THEME_LABELS[state.theme]}`;
+    const meta = $('#metaTheme');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#14181b' : '#f5f1e8');
+  }
+
+  function cycleTheme() {
+    const order = ['auto', 'light', 'dark'];
+    state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
     storageSet(KEYS.theme, state.theme);
     applyTheme();
+    toast(`主题：${THEME_LABELS[state.theme]}`);
   }
 
   function applyFont() {
@@ -1758,9 +1767,9 @@
     const brand = $('#brandLink');
     if (brand) brand.addEventListener('click', (e) => { e.preventDefault(); switchTab('today'); });
     const themeBtn = $('#themeBtn');
-    if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
+    if (themeBtn) themeBtn.addEventListener('click', cycleTheme);
     const themeBtn2 = $('#themeBtn2');
-    if (themeBtn2) themeBtn2.addEventListener('click', toggleTheme);
+    if (themeBtn2) themeBtn2.addEventListener('click', cycleTheme);
     const installBtn = $('#installBtn');
     if (installBtn) installBtn.addEventListener('click', promptInstall);
     const markReadBtn = $('#markReadBtn');
@@ -2059,6 +2068,12 @@
     window.addEventListener('offline', () => toast('网络已断开，仍可阅读已缓存内容'));
     window.addEventListener('hashchange', applyRouteFromLocation);
     window.addEventListener('beforeunload', flushNote);
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const onMedia = () => { if (state.theme === 'auto') applyTheme(); };
+      if (mq.addEventListener) mq.addEventListener('change', onMedia);
+      else if (mq.addListener) mq.addListener(onMedia);
+    }
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) refreshContent();
       else flushNote();
