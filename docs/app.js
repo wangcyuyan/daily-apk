@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '15.0.0';
+  const APP_VERSION = '15.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -3613,9 +3613,14 @@
     if (!text && !title && !url) return false;
     const content = text || title;
     const from = title && text ? title : (url || title || '');
+    const dup = content && (state.excerpts || []).some((ex) => ex && ex.text === content.slice(0, 500));
     history.replaceState(null, '', location.pathname + location.hash);
     switchTab('mine');
     const ta = $('#excerptText');
+    if (dup) {
+      toast('这段文字已经在你的摘录本里了');
+      return true;
+    }
     const fromInput = $('#excerptFrom');
     if (ta && content) ta.value = content.slice(0, 500);
     if (fromInput && from) fromInput.value = from.slice(0, 80);
