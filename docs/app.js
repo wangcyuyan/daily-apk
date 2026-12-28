@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '13.0.0';
+  const APP_VERSION = '13.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1488,6 +1488,8 @@
       { label: '平均每期', value: readEntriesCount ? Math.round(minutes / readEntriesCount) : 0, unit: '分钟' },
       { label: '今日专注', value: Math.round((state.focus[today] || 0) / 60), unit: '分钟' },
       { label: '累计专注', value: Math.round(Core.totalFocusSeconds(state.focus) / 60), unit: '分钟' },
+      { label: '一用打卡', value: Object.values(state.done || {}).filter(Boolean).length, unit: '天' },
+      { label: '摘录', value: (state.excerpts || []).length, unit: '条' },
     ];
     grid.replaceChildren();
     stats.forEach((item) => {
