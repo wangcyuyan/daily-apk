@@ -614,6 +614,23 @@
     };
   }
 
+  function buildDayMarkdown(entry) {
+    if (!entry || !validDate(entry.date)) return '';
+    const lines = [`# 每日一思 · ${longDate(entry.date)}`, ''];
+    ['psychology', 'mao'].forEach((kind) => {
+      const card = entry[kind];
+      if (!card) return;
+      lines.push(`## ${KIND_LABEL[kind]}｜${card.title}`, '');
+      if (card.source) lines.push(`*出处：${card.source}*`, '');
+      const quote = kind === 'psychology' ? card.content : card.excerpt;
+      if (quote) lines.push(`> ${quote}`, '');
+      lines.push(`**大白话**：${card.plain}`, '');
+      lines.push(`**今日一用**：${card.action}`, '');
+      lines.push(`**想一想**：${card.question}`, '');
+    });
+    return lines.join('\n').trim() + '\n';
+  }
+
   function buildMarkdownExport(payload, entries) {
     const data = payload || {};
     const byDate = new Map((Array.isArray(entries) ? entries : []).map((entry) => [entry.date, entry]));
@@ -1069,7 +1086,7 @@
   return {
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
-    buildHeatmap, buildMarkdownExport, buildRoute, buildShareText, buildWeeklyMarkdown,
+    buildHeatmap, buildDayMarkdown, buildMarkdownExport, buildRoute, buildShareText, buildWeeklyMarkdown,
     buildWeeklyReview, calcLongestStreak, entryNeighbors, escapeRegExp, filterEntries,
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,

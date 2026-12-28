@@ -747,3 +747,18 @@ test('pickExcerpt picks stably by seed and ignores empty lists (v7.6.0)', () => 
   const seen = new Set(Array.from({ length: 30 }, (_, i) => Core.pickExcerpt(list, `seed-${i}`).text));
   assert.ok(seen.size > 1);
 });
+
+test('buildDayMarkdown renders both cards for one day (v7.7.0)', () => {
+  const e = entry('2026-12-28');
+  const md = Core.buildDayMarkdown(e);
+  assert.match(md, /^# 每日一思 · 2026 年 12 月 28 日/);
+  assert.match(md, /## 心理哲学｜心流/);
+  assert.match(md, /## 毛选精选｜实事求是/);
+  assert.match(md, /> 全神贯注时忘记时间。/);
+  assert.match(md, /> 实事求是。/);
+  assert.match(md, /\*\*大白话\*\*：/);
+  assert.match(md, /\*\*今日一用\*\*：/);
+  assert.match(md, /\*\*想一想\*\*：/);
+  assert.equal(Core.buildDayMarkdown(null), '');
+  assert.equal(Core.buildDayMarkdown({ date: 'bad' }), '');
+});

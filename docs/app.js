@@ -30,7 +30,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '7.6.0';
+  const APP_VERSION = '7.7.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -2505,6 +2505,12 @@
         await loadContent();
         renderAll();
         refreshFavoriteButtons();
+        return;
+      }
+      if (action === 'copy-today') {
+        if (!state.data) return;
+        const ok = await copyText(Core.buildDayMarkdown(state.data));
+        toast(ok ? '今日内容已复制（Markdown）' : '复制失败');
         return;
       }
       if (action === 'copy-weekly') {

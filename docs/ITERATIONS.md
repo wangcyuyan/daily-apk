@@ -146,10 +146,11 @@
 | v7.4.0 | 备份 v6 | 备份携带主题 / 字号 / 皮肤设置，导入后自动应用；兼容旧备份 |
 | v7.5.0 | 摘录存图 | 每条摘录可生成 1080px 暖纸风 PNG 卡片并下载分享 |
 | v7.6.0 | 今日摘录 | `pickExcerpt`；今日页从摘录本按日期挑一条展示，可点「换一条」 |
+| v7.7.0 | 复制今日 | `buildDayMarkdown`；今日页一键复制当天两条内容为 Markdown 手账片段 |
 
 ```bash
 python -m pytest -q                       # 18 passed
-node --test tests/frontend/core.test.mjs  # 44 passed
+node --test tests/frontend/core.test.mjs  # 45 passed
 python generator/validate_data.py docs/data.json --archive docs/archive.json
 node --check docs/core.js docs/app.js docs/sw.js
 ```
