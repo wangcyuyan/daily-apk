@@ -655,3 +655,29 @@ test('backup v5 round-trips excerpts and old backups still parse', () => {
   assert.equal(legacy.ok, true);
   assert.deepEqual(legacy.data.excerpts, []);
 });
+
+test('buildCalendar builds a Monday-first month grid with read marks (v7.1.0)', () => {
+  const cal = Core.buildCalendar(['2026-01-02', '2026-01-15'], 2026, 0, '2026-01-10');
+  assert.equal(cal.year, 2026);
+  assert.equal(cal.month, 0);
+  assert.equal(cal.label, '2026 年 1 月');
+  assert.equal(cal.daysInMonth, 31);
+  assert.equal(cal.readDays, 2);
+  assert.equal(cal.weeks.length, 5);
+  assert.equal(cal.weeks[0][0].date, '2025-12-29');
+  assert.equal(cal.weeks[0][0].inMonth, false);
+  const cells = cal.weeks.flat();
+  assert.equal(cells.find((c) => c.date === '2026-01-02').isRead, true);
+  const today = cells.find((c) => c.date === '2026-01-10');
+  assert.equal(today.isToday, true);
+  assert.equal(today.isRead, false);
+  assert.equal(cells.find((c) => c.date === '2026-01-11').isFuture, true);
+  assert.equal(cells.find((c) => c.date === '2026-01-09').isFuture, false);
+  const feb = Core.buildCalendar([], 2026, 1, '2026-01-10');
+  assert.equal(feb.daysInMonth, 28);
+  assert.equal(feb.weeks[0][6].date, '2026-02-01');
+  assert.equal(feb.readDays, 0);
+  assert.deepEqual(Core.shiftMonth(2026, 0, -1), { year: 2025, month: 11 });
+  assert.deepEqual(Core.shiftMonth(2026, 11, 1), { year: 2027, month: 0 });
+  assert.deepEqual(Core.shiftMonth(2026, 5, 0), { year: 2026, month: 5 });
+});

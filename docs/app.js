@@ -28,7 +28,7 @@
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '7.0.0';
+  const APP_VERSION = '7.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -77,6 +77,7 @@
     focusStart: 0,
     focus: {},
     excerpts: [],
+    calendarMonth: '',
   };
 
   // ---------- 存储 ----------
@@ -1397,6 +1398,7 @@
   function renderMine() {
     renderStats();
     renderHeatmap();
+    renderCalendar();
     renderWeekly(Core.buildWeeklyReview({
       archive: state.archive,
       today: Core.todayISO(),
@@ -1429,6 +1431,46 @@
         ? `匹配 ${Core.filterFavorites(state.favorites, state.mineQuery).length} 条收藏 · ${Core.filterNotes(state.notes, state.mineQuery).length} 篇笔记 · ${Core.filterExcerpts(state.excerpts, state.mineQuery).length} 条摘录`
         : '';
     }
+  }
+
+  // ---------- 打卡日历（v7.1.0） ----------
+  function currentMonthStr() {
+    return Core.todayISO().slice(0, 7);
+  }
+
+  function renderCalendar() {
+    const grid = $('#calendarGrid');
+    const label = $('#calendarLabel');
+    if (!grid || !label) return;
+    const base = /^\d{4}-\d{2}$/.test(state.calendarMonth) ? state.calendarMonth : currentMonthStr();
+    const [y, m] = base.split('-').map(Number);
+    const cal = Core.buildCalendar(readDatesArray(), y, m - 1, Core.todayISO());
+    state.calendarMonth = `${cal.year}-${Core.pad2(cal.month + 1)}`;
+    label.textContent = cal.label;
+    const count = $('#calendarCount');
+    if (count) count.textContent = `本月已读 ${cal.readDays} 天`;
+    grid.replaceChildren();
+    ['一', '二', '三', '四', '五', '六', '日'].forEach((d) => grid.appendChild(node('span', 'cal-weekday', d)));
+    cal.weeks.forEach((week) => week.forEach((cell) => {
+      if (!cell.inMonth) { grid.appendChild(node('span', 'cal-cell out')); return; }
+      const entry = getEntry(cell.date);
+      const cls = `cal-cell${cell.isRead ? ' read' : ''}${cell.isToday ? ' today' : ''}${cell.isFuture ? ' future' : ''}`;
+      const el = entry
+        ? makeButton(cls, String(cell.day), {
+          'data-open-reader': cell.date,
+          'aria-label': `${cell.date}${cell.isRead ? '，已读' : '，未读'}，点击阅读`,
+        })
+        : node('span', cls, String(cell.day));
+      grid.appendChild(el);
+    }));
+  }
+
+  function shiftCalendar(delta) {
+    const base = /^\d{4}-\d{2}$/.test(state.calendarMonth) ? state.calendarMonth : currentMonthStr();
+    const [y, m] = base.split('-').map(Number);
+    const next = Core.shiftMonth(y, m - 1, delta);
+    state.calendarMonth = `${next.year}-${Core.pad2(next.month + 1)}`;
+    renderCalendar();
   }
 
   // ---------- 我的摘录（v7.0.0） ----------
@@ -2164,6 +2206,15 @@
       state.reminder = { enabled: state.reminder.enabled, time: value };
       storageSet(KEYS.reminder, state.reminder);
       toast(`提醒时间已设为 ${value}`);
+    });
+    const calendarPrev = $('#calendarPrev');
+    if (calendarPrev) calendarPrev.addEventListener('click', () => shiftCalendar(-1));
+    const calendarNext = $('#calendarNext');
+    if (calendarNext) calendarNext.addEventListener('click', () => shiftCalendar(1));
+    const calendarToday = $('#calendarToday');
+    if (calendarToday) calendarToday.addEventListener('click', () => {
+      state.calendarMonth = '';
+      renderCalendar();
     });
     const exportBtn = $('#exportBtn');
     if (exportBtn) exportBtn.addEventListener('click', exportBackup);

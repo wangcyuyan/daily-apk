@@ -189,6 +189,22 @@
           <p class="heatmap-legend"><span>少</span><i class="heat-cell"></i><i class="heat-cell read"></i><i class="heat-cell read strong"></i><span>多 · 最近 8 周</span></p>
         </section>
 
+        <section class="panel calendar-panel" id="calendarPanel" aria-label="打卡日历">
+          <div class="panel-head">
+            <h2>打卡日历</h2>
+            <span class="panel-count" id="calendarCount"></span>
+          </div>
+          <div class="calendar-nav">
+            <button type="button" class="mini-btn" id="calendarPrev" aria-label="上个月">‹</button>
+            <strong id="calendarLabel"></strong>
+            <div class="calendar-nav-right">
+              <button type="button" class="mini-btn" id="calendarToday">本月</button>
+              <button type="button" class="mini-btn" id="calendarNext" aria-label="下个月">›</button>
+            </div>
+          </div>
+          <div class="calendar-grid" id="calendarGrid" role="group" aria-label="按月查看打卡记录"></div>
+        </section>
+
         <section class="panel weekly-panel" id="weeklyPanel" aria-label="本周回顾"></section>
 
         <section class="panel goal-panel" id="goalPanel" aria-label="本周阅读目标">
