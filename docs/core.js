@@ -459,7 +459,7 @@
   function normalizeBackup(payload) {
     if (!payload || typeof payload !== 'object') return { ok: false, error: '备份文件不是有效的 JSON 对象' };
     if (payload.app !== 'daily-apk') return { ok: false, error: '不是每日一思的备份文件' };
-    const skipped = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0 };
+    const skipped = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0, excerpts: 0 };
     const readDates = [];
     const favorites = {};
     const notes = {};
@@ -505,7 +505,13 @@
       if (validDate(date) && n > 0) focus[date] = n;
       else skipped.focus += 1;
     });
-    const data = { readDates, favorites, notes, review, searchHistory, focus };
+    const excerptInput = [];
+    (Array.isArray(payload.excerpts) ? payload.excerpts : []).forEach((item) => {
+      if (item && typeof item === 'object' && typeof item.text === 'string' && item.text.trim()) excerptInput.push(item);
+      else skipped.excerpts += 1;
+    });
+    const excerpts = normalizeExcerpts(excerptInput);
+    const data = { readDates, favorites, notes, review, searchHistory, focus, excerpts };
     if (goal != null) data.goal = goal;
     if (payload.reminder && typeof payload.reminder === 'object' && !Array.isArray(payload.reminder)) data.reminder = normalizeReminder(payload.reminder);
     return { ok: true, data, skipped };
@@ -519,7 +525,7 @@
     const notes = Object.assign({}, cur.notes || {});
     const review = Object.assign({}, cur.review || {});
     const focus = Object.assign({}, cur.focus || {});
-    const added = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0 };
+    const added = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0, excerpts: 0 };
     const updated = { notes: 0, review: 0, focus: 0 };
     (Array.isArray(inc.readDates) ? inc.readDates : []).forEach((date) => {
       if (validDate(date) && !readSet.has(date)) { readSet.add(date); added.reads += 1; }
@@ -566,7 +572,12 @@
       ...(Array.isArray(cur.searchHistory) ? cur.searchHistory : []),
       ...(Array.isArray(inc.searchHistory) ? inc.searchHistory : []),
     ], '', 8);
-    const data = { readDates: Array.from(readSet).sort(), favorites, notes, review, searchHistory, focus };
+    const curExcerpts = normalizeExcerpts(cur.excerpts);
+    const incExcerpts = normalizeExcerpts(inc.excerpts);
+    const curExcerptKeys = new Set(curExcerpts.map((e) => e.text.toLowerCase()));
+    const excerpts = normalizeExcerpts([...curExcerpts, ...incExcerpts]);
+    incExcerpts.forEach((e) => { if (!curExcerptKeys.has(e.text.toLowerCase())) added.excerpts += 1; });
+    const data = { readDates: Array.from(readSet).sort(), favorites, notes, review, searchHistory, focus, excerpts };
     if (goal != null) data.goal = goal;
     if (inc.reminder && typeof inc.reminder === 'object' && !Array.isArray(inc.reminder)) data.reminder = normalizeReminder(inc.reminder);
     return {
@@ -604,6 +615,14 @@
     const notes = Object.values(data.notes || {})
       .filter((note) => note && validDate(note.date) && String(note.text || '').trim())
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const excerptList = normalizeExcerpts(data.excerpts);
+    lines.push('## 我的摘录', '');
+    if (!excerptList.length) lines.push('（还没有摘录）', '');
+    excerptList.forEach((ex) => {
+      const meta = [ex.from, ex.ts ? ex.ts.slice(0, 10) : ''].filter(Boolean).join(' · ');
+      lines.push(`> ${ex.text}`, '');
+      if (meta) lines.push(`— ${meta}`, '');
+    });
     lines.push('## 打卡记录', '');
     lines.push(readDates.length ? readDates.map((date) => `- ${date}`).join('\n') : '（还没有打卡）', '');
     lines.push('## 笔记', '');
@@ -904,6 +923,111 @@
     return String(hhmm || '') >= time;
   }
 
+  // ---------- 我的摘录（v7.0.0） ----------
+  const EXCERPT_MAX = 300;
+
+  function normalizeExcerpts(value) {
+    const list = Array.isArray(value) ? value : [];
+    const out = [];
+    const seen = new Set();
+    list.forEach((item) => {
+      if (!item || typeof item !== 'object') return;
+      const text = String(item.text == null ? '' : item.text).replace(/\s+/g, ' ').trim().slice(0, 500);
+      if (!text) return;
+      const key = text.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({
+        text,
+        from: String(item.from == null ? '' : item.from).replace(/\s+/g, ' ').trim().slice(0, 80),
+        ts: String(item.ts == null ? '' : item.ts).slice(0, 40),
+      });
+    });
+    out.sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+    return out.slice(0, EXCERPT_MAX);
+  }
+
+  function addExcerpt(excerpts, text, from, ts) {
+    const list = normalizeExcerpts(excerpts);
+    const clean = String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 500);
+    if (!clean) return { ok: false, error: '摘录内容不能为空', excerpts: list };
+    if (list.some((e) => e.text.toLowerCase() === clean.toLowerCase())) {
+      return { ok: false, error: '这条摘录已经在摘录本里了', excerpts: list };
+    }
+    if (list.length >= EXCERPT_MAX) {
+      return { ok: false, error: `摘录本最多保存 ${EXCERPT_MAX} 条，请先删掉一些`, excerpts: list };
+    }
+    const next = normalizeExcerpts(list.concat([{
+      text: clean,
+      from: from == null ? '' : String(from),
+      ts: ts == null ? '' : String(ts),
+    }]));
+    return { ok: true, excerpts: next };
+  }
+
+  function removeExcerpt(excerpts, index) {
+    const list = normalizeExcerpts(excerpts);
+    const i = Math.round(Number(index));
+    if (!Number.isFinite(i) || i < 0 || i >= list.length) return list.slice();
+    return list.slice(0, i).concat(list.slice(i + 1));
+  }
+
+  function filterExcerpts(excerpts, query) {
+    const list = normalizeExcerpts(excerpts);
+    const terms = String(query == null ? '' : query).trim().toLowerCase().split(/\s+/).filter(Boolean)
+      .map((t) => (t.charAt(0) === '#' ? t.slice(1) : t))
+      .filter(Boolean);
+    if (!terms.length) return list;
+    return list.filter((item) => {
+      const hay = `${item.text} ${item.from}`.toLowerCase();
+      return terms.every((t) => hay.includes(t));
+    });
+  }
+
+  // ---------- 打卡日历（v7.1.0） ----------
+  function shiftMonth(year, monthIndex, delta) {
+    const d = new Date(Date.UTC(Number(year) || 1970, (Number(monthIndex) || 0) + Math.round(Number(delta) || 0), 1));
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth() };
+  }
+
+  function buildCalendar(readDates, year, monthIndex, today) {
+    const y = Math.max(1970, Math.min(2100, Math.round(Number(year) || 1970)));
+    const m = Math.max(0, Math.min(11, Math.round(Number(monthIndex) || 0)));
+    const first = new Date(Date.UTC(y, m, 1));
+    const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    const startWeekday = (first.getUTCDay() + 6) % 7;
+    const day = validDate(today) ? today : todayISO();
+    const readSet = new Set(Array.isArray(readDates) ? readDates : []);
+    const cells = [];
+    const total = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+    for (let i = 0; i < total; i += 1) {
+      const dayNum = i - startWeekday + 1;
+      if (dayNum < 1 || dayNum > daysInMonth) {
+        cells.push({ date: '', day: '', inMonth: false, isToday: false, isRead: false, isFuture: false });
+        continue;
+      }
+      const date = `${y}-${pad2(m + 1)}-${pad2(dayNum)}`;
+      cells.push({
+        date, day: dayNum, inMonth: true,
+        isToday: date === day, isRead: readSet.has(date), isFuture: date > day,
+      });
+    }
+    const weeks = [];
+    for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+    return {
+      year: y, month: m, label: `${y} 年 ${m + 1} 月`, weeks,
+      daysInMonth,
+      readDays: cells.filter((c) => c.isRead).length,
+    };
+  }
+
+  // ---------- 配色皮肤（v7.2.0） ----------
+  const SKINS = ['paper', 'jade', 'amber', 'indigo'];
+
+  function normalizeSkin(value) {
+    return SKINS.includes(value) ? value : 'paper';
+  }
+
   return {
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
@@ -914,5 +1038,7 @@
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
     filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, normalizeReminder,
+    normalizeExcerpts, addExcerpt, removeExcerpt, filterExcerpts,
+    shiftMonth, buildCalendar, normalizeSkin,
   };
 });

@@ -233,6 +233,22 @@
           <div id="notesList" class="list-stack"></div>
         </section>
 
+        <section class="panel" id="excerptsPanel" aria-label="我的摘录">
+          <div class="panel-head">
+            <h2>我的摘录</h2>
+            <span class="panel-count" id="excerptsCount"></span>
+          </div>
+          <p class="muted small">读到喜欢的句子，摘下来存进自己的小本子（Ctrl / ⌘ + Enter 保存）。</p>
+          <div class="excerpt-form">
+            <textarea id="excerptText" rows="2" maxlength="500" placeholder="摘一句……" aria-label="摘录内容"></textarea>
+            <div class="excerpt-form-foot">
+              <input id="excerptFrom" type="text" maxlength="80" placeholder="出处（可选）" aria-label="摘录出处" autocomplete="off">
+              <button type="button" class="btn small" id="excerptAddBtn">＋ 加入摘录</button>
+            </div>
+          </div>
+          <div id="excerptsList" class="list-stack"></div>
+        </section>
+
         <section class="panel" aria-label="阅读设置">
           <div class="panel-head"><h2>阅读设置</h2></div>
           <div class="setting-row">

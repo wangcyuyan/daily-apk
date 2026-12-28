@@ -1046,3 +1046,42 @@ i.heat-cell.today { outline: 2px solid color-mix(in srgb, var(--accent) 55%, tra
 
 /* v5.8.0 专注计时 */
 .reader-focus { font-size: 0.78rem; font-weight: 700; color: var(--accent-ink); }
+
+/* v7.0.0 我的摘录 */
+.excerpt-form { display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 0.75rem; }
+.excerpt-form textarea {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+.excerpt-form textarea:focus, .excerpt-form input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.excerpt-form-foot { display: flex; gap: 0.45rem; align-items: center; }
+.excerpt-form-foot input {
+  flex: 1;
+  min-width: 0;
+  height: 2.1rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+}
+.excerpt-row {
+  padding: 0.65rem 0.75rem;
+  border-left: 3px solid var(--gold);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-2);
+}
+.excerpt-text { margin: 0 0 0.35rem; font-family: var(--serif); font-size: 0.95rem; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.excerpt-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.excerpt-from { font-size: 0.74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.excerpt-actions { display: inline-flex; gap: 0.3rem; flex-shrink: 0; }

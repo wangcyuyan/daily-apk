@@ -139,6 +139,7 @@
 | v5.9.0 | 专注记录 | `addFocusRecord`；专注秒数按日累计，「我的」统计显示今日专注分钟 |
 | v6.0.0 | 备份 v4 | `normalizeReminder`；导出/导入覆盖专注记录与每日提醒设置，旧备份兼容 |
 | v6.1.0 | APK 自更新 | 启动时检查 GitHub Release 最新版本，下载 APK 并调起系统安装器，含未知来源授权引导 |
+| v7.0.0 | 我的摘录 | `normalizeExcerpts` / `addExcerpt` / `removeExcerpt` / `filterExcerpts`；我的页摘录本面板 + 备份 v5 + Markdown 手账章节 |
 
 ```bash
 python -m pytest -q                       # 18 passed

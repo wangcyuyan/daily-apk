@@ -274,7 +274,7 @@ test('normalizeBackup validates payload and reports skips', () => {
   assert.deepEqual(res.data.readDates, ['2026-12-21']);
   assert.deepEqual(Object.keys(res.data.favorites), ['2026-12-21:mao']);
   assert.deepEqual(Object.keys(res.data.notes), ['2026-12-21']);
-  assert.deepEqual(res.skipped, { reads: 1, favs: 1, notes: 1, review: 0, focus: 0 });
+  assert.deepEqual(res.skipped, { reads: 1, favs: 1, notes: 1, review: 0, focus: 0, excerpts: 0 });
 });
 
 test('mergeUserData unions reads and keeps the newest note/favorite', () => {
@@ -300,7 +300,7 @@ test('mergeUserData unions reads and keeps the newest note/favorite', () => {
   assert.equal(Object.keys(merged.data.favorites).length, 2);
   assert.equal(merged.data.notes['2026-12-20'].text, '新笔记');
   assert.equal(Object.keys(merged.data.notes).length, 2);
-  assert.deepEqual(merged.added, { reads: 1, favs: 1, notes: 1, review: 0, focus: 0 });
+  assert.deepEqual(merged.added, { reads: 1, favs: 1, notes: 1, review: 0, focus: 0, excerpts: 0 });
   assert.deepEqual(merged.updated, { notes: 1, review: 0, focus: 0 });
 });
 
@@ -601,4 +601,57 @@ test('backup v4 round-trips focus records and reminder settings', () => {
   assert.equal(merged.data.reminder.enabled, true);
   assert.deepEqual(Core.normalizeReminder({ enabled: 1, time: 'xx' }), { enabled: true, time: '08:00' });
   assert.deepEqual(Core.normalizeReminder(null), { enabled: false, time: '08:00' });
+});
+
+test('excerpts normalize, add, dedupe, filter and remove (v7.0.0)', () => {
+  let list = Core.normalizeExcerpts([
+    { text: '  A  ', from: ' 书 ', ts: '2026-12-01T00:00:00Z' },
+    null, { text: '' }, { text: 'a' },
+  ]);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].text, 'A');
+  assert.equal(list[0].from, '书');
+  let res = Core.addExcerpt([], '  一句好话  ', '某本书', '2026-12-28T10:00:00Z');
+  assert.equal(res.ok, true);
+  assert.equal(res.excerpts.length, 1);
+  res = Core.addExcerpt(res.excerpts, '一句好话', '', '2026-12-28T11:00:00Z');
+  assert.equal(res.ok, false);
+  res = Core.addExcerpt(res.excerpts, '   ', '', '');
+  assert.equal(res.ok, false);
+  let two = Core.addExcerpt(res.excerpts, '第二句', '', '2026-12-28T12:00:00Z').excerpts;
+  assert.equal(two.length, 2);
+  assert.equal(two[0].text, '第二句');
+  assert.equal(Core.filterExcerpts(two, '第二').length, 1);
+  assert.equal(Core.filterExcerpts(two, '某本书 一句').length, 1);
+  assert.equal(Core.filterExcerpts(two, '').length, 2);
+  two = Core.removeExcerpt(two, 0);
+  assert.equal(two.length, 1);
+  assert.equal(two[0].text, '一句好话');
+  assert.equal(Core.removeExcerpt(two, 99).length, 1);
+  assert.equal(Core.removeExcerpt(two, -1).length, 1);
+});
+
+test('backup v5 round-trips excerpts and old backups still parse', () => {
+  const parsed = Core.normalizeBackup({
+    app: 'daily-apk', schema_version: 5, readDates: ['2026-12-28'],
+    excerpts: [
+      { text: '一句好话', from: '某本书', ts: '2026-12-28T10:00:00Z' },
+      { text: '', from: 'x' }, null,
+    ],
+  });
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.data.excerpts.length, 1);
+  assert.equal(parsed.skipped.excerpts, 2);
+  const merged = Core.mergeUserData({ excerpts: [{ text: '旧句', from: '', ts: '2026-12-01T00:00:00Z' }] }, parsed.data);
+  assert.equal(merged.data.excerpts.length, 2);
+  assert.equal(merged.added.excerpts, 1);
+  const again = Core.mergeUserData(merged.data, parsed.data);
+  assert.equal(again.added.excerpts, 0);
+  assert.equal(again.data.excerpts.length, 2);
+  const md = Core.buildMarkdownExport({ readDates: [], favorites: {}, notes: {}, excerpts: parsed.data.excerpts }, []);
+  assert.ok(md.includes('## 我的摘录'));
+  assert.ok(md.includes('一句好话'));
+  const legacy = Core.normalizeBackup({ app: 'daily-apk', schema_version: 2, readDates: ['2026-12-20'] });
+  assert.equal(legacy.ok, true);
+  assert.deepEqual(legacy.data.excerpts, []);
 });

@@ -22,12 +22,13 @@
     reminder: 'dfh:reminder',
     reminderLast: 'dfh:reminderLast',
     focus: 'dfh:focus',
+    excerpts: 'dfh:excerpts',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '6.0.0';
+  const APP_VERSION = '7.0.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -75,6 +76,7 @@
     focusTimer: null,
     focusStart: 0,
     focus: {},
+    excerpts: [],
   };
 
   // ---------- 存储 ----------
@@ -113,6 +115,7 @@
     state.reminderLast = String(storageGet(KEYS.reminderLast, '') || '');
     const focus = storageGet(KEYS.focus, {});
     state.focus = focus && typeof focus === 'object' && !Array.isArray(focus) ? focus : {};
+    state.excerpts = Core.normalizeExcerpts(storageGet(KEYS.excerpts, []));
 
     const savedTheme = storageGet(KEYS.theme, null);
     state.theme = ['auto', 'light', 'dark'].includes(savedTheme) ? savedTheme : 'auto';
@@ -125,6 +128,7 @@
     storageSet(KEYS.favorites, state.favorites);
     storageSet(KEYS.notes, state.notes);
     storageSet(KEYS.review, state.review);
+    storageSet(KEYS.excerpts, state.excerpts);
   }
 
   function readDatesArray() { return Array.from(state.read).sort(); }
@@ -135,6 +139,7 @@
       favorites: JSON.parse(JSON.stringify(state.favorites)),
       notes: JSON.parse(JSON.stringify(state.notes)),
       review: JSON.parse(JSON.stringify(state.review)),
+      excerpts: JSON.parse(JSON.stringify(state.excerpts)),
     };
   }
 
@@ -143,6 +148,7 @@
     state.favorites = snap.favorites || {};
     state.notes = snap.notes || {};
     state.review = snap.review || {};
+    state.excerpts = Array.isArray(snap.excerpts) ? snap.excerpts : [];
     saveUserData();
   }
 
@@ -1403,6 +1409,7 @@
     renderMonthly();
     renderFavorites();
     renderNotes();
+    renderExcerpts();
     updateMineSearchUi();
     renderReminder();
     const offline = $('#offlineInfo');
@@ -1419,9 +1426,55 @@
     const count = $('#mineSearchCount');
     if (count) {
       count.textContent = state.mineQuery
-        ? `匹配 ${Core.filterFavorites(state.favorites, state.mineQuery).length} 条收藏 · ${Core.filterNotes(state.notes, state.mineQuery).length} 篇笔记`
+        ? `匹配 ${Core.filterFavorites(state.favorites, state.mineQuery).length} 条收藏 · ${Core.filterNotes(state.notes, state.mineQuery).length} 篇笔记 · ${Core.filterExcerpts(state.excerpts, state.mineQuery).length} 条摘录`
         : '';
     }
+  }
+
+  // ---------- 我的摘录（v7.0.0） ----------
+  function renderExcerpts() {
+    const list = $('#excerptsList');
+    const count = $('#excerptsCount');
+    if (!list || !count) return;
+    const items = state.mineQuery ? Core.filterExcerpts(state.excerpts, state.mineQuery) : state.excerpts;
+    count.textContent = state.mineQuery ? `匹配 ${items.length} / ${state.excerpts.length} 条` : `${state.excerpts.length} 条`;
+    list.replaceChildren();
+    if (!state.excerpts.length) {
+      list.appendChild(node('p', 'muted small', '还没有摘录。读到喜欢的句子，随手记在这里，随时能翻回来看。'));
+      return;
+    }
+    if (!items.length) {
+      list.appendChild(node('p', 'muted small', '没有匹配的摘录。'));
+      return;
+    }
+    items.forEach((item) => {
+      const index = state.excerpts.indexOf(item);
+      const row = node('div', 'excerpt-row');
+      row.appendChild(node('blockquote', 'excerpt-text', item.text));
+      const meta = node('div', 'excerpt-meta');
+      meta.appendChild(node('span', 'excerpt-from', item.from || '未注明出处'));
+      const actions = node('div', 'excerpt-actions');
+      actions.appendChild(makeButton('mini-btn', '复制', { 'data-copy-excerpt': index }));
+      actions.appendChild(makeButton('mini-btn', '删除', { 'data-remove-excerpt': index }));
+      meta.appendChild(actions);
+      row.appendChild(meta);
+      list.appendChild(row);
+    });
+  }
+
+  function addExcerptFromForm() {
+    const textInput = $('#excerptText');
+    const fromInput = $('#excerptFrom');
+    if (!textInput) return;
+    const result = Core.addExcerpt(state.excerpts, textInput.value, fromInput ? fromInput.value : '', new Date().toISOString());
+    if (!result.ok) { toast(result.error); return; }
+    state.excerpts = result.excerpts;
+    storageSet(KEYS.excerpts, state.excerpts);
+    textInput.value = '';
+    if (fromInput) fromInput.value = '';
+    renderExcerpts();
+    updateMineSearchUi();
+    toast('摘录已保存');
   }
 
   // ---------- 每日提醒（v5.7.0） ----------
@@ -1556,7 +1609,7 @@
   function exportBackup() {
     const payload = {
       app: 'daily-apk',
-      schema_version: 4,
+      schema_version: 5,
       version: APP_VERSION,
       exported_at: new Date().toISOString(),
       readDates: readDatesArray().sort(),
@@ -1567,6 +1620,7 @@
       searchHistory: state.searchHistory,
       focus: state.focus,
       reminder: state.reminder,
+      excerpts: state.excerpts,
     };
     try {
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -1581,6 +1635,7 @@
         readDates: readDatesArray(),
         favorites: state.favorites,
         notes: state.notes,
+        excerpts: state.excerpts,
       }, state.archive);
       const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
       downloadBlob(`daily-apk-手账-${Core.todayISO()}.md`, blob);
@@ -1606,6 +1661,7 @@
         searchHistory: state.searchHistory,
         focus: state.focus,
         reminder: state.reminder,
+        excerpts: state.excerpts,
       };
       const merged = Core.mergeUserData(current, parsed.data);
       state.read = new Set(merged.data.readDates);
@@ -1627,6 +1683,10 @@
         storageSet(KEYS.reminder, state.reminder);
         renderReminder();
       }
+      if (merged.data.excerpts) {
+        state.excerpts = merged.data.excerpts;
+        storageSet(KEYS.excerpts, state.excerpts);
+      }
       saveUserData();
       renderAll();
       refreshFavoriteButtons();
@@ -1639,7 +1699,8 @@
       if (merged.updated.review) parts.push(`更新 ${merged.updated.review} 条复习记录`);
       if (merged.added.focus) parts.push(`${merged.added.focus} 天专注记录`);
       if (merged.updated.focus) parts.push(`更新 ${merged.updated.focus} 天专注记录`);
-      const skipped = parsed.skipped.reads + parsed.skipped.favs + parsed.skipped.notes + (parsed.skipped.review || 0) + (parsed.skipped.focus || 0);
+      if (merged.added.excerpts) parts.push(`${merged.added.excerpts} 条摘录`);
+      const skipped = parsed.skipped.reads + parsed.skipped.favs + parsed.skipped.notes + (parsed.skipped.review || 0) + (parsed.skipped.focus || 0) + (parsed.skipped.excerpts || 0);
       toast(`导入完成：${parts.length ? parts.join('、') : '没有新内容'}${skipped ? `（忽略 ${skipped} 条无效数据）` : ''}`);
     } catch (e) {
       toast('导入失败：' + (e.message || '文件格式不正确'));
@@ -1652,9 +1713,11 @@
     state.read = new Set();
     state.favorites = {};
     state.notes = {};
+    state.excerpts = [];
     storageRemove(KEYS.read);
     storageRemove(KEYS.favorites);
     storageRemove(KEYS.notes);
+    storageRemove(KEYS.excerpts);
     renderAll();
     refreshFavoriteButtons();
     toast('本机阅读数据已清除', {
@@ -2051,6 +2114,7 @@
       state.mineQuery = mineSearchInput.value;
       renderFavorites();
       renderNotes();
+      renderExcerpts();
       updateMineSearchUi();
     });
     const mineSearchClearBtn = $('#mineSearchClearBtn');
@@ -2060,7 +2124,14 @@
       state.mineQuery = '';
       renderFavorites();
       renderNotes();
+      renderExcerpts();
       updateMineSearchUi();
+    });
+    const excerptAddBtn = $('#excerptAddBtn');
+    if (excerptAddBtn) excerptAddBtn.addEventListener('click', addExcerptFromForm);
+    const excerptText = $('#excerptText');
+    if (excerptText) excerptText.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addExcerptFromForm(); }
     });
     const sortBtn = $('#sortBtn');
     if (sortBtn) sortBtn.addEventListener('click', () => {
@@ -2327,6 +2398,33 @@
             if (state.data && state.data.date === date) renderToday();
             renderMine();
             toast('已恢复笔记');
+          },
+        });
+        return;
+      }
+      if (target.dataset.copyExcerpt !== undefined) {
+        const item = state.excerpts[Number(target.dataset.copyExcerpt)];
+        if (!item) return;
+        const ok = await copyText(item.from ? `${item.text}\n—— ${item.from}` : item.text);
+        toast(ok ? '摘录已复制' : '复制失败');
+        return;
+      }
+      if (target.dataset.removeExcerpt !== undefined) {
+        const index = Number(target.dataset.removeExcerpt);
+        const removed = state.excerpts[index];
+        if (!removed) return;
+        state.excerpts = Core.removeExcerpt(state.excerpts, index);
+        storageSet(KEYS.excerpts, state.excerpts);
+        renderExcerpts();
+        updateMineSearchUi();
+        toast('摘录已删除', {
+          actionLabel: '撤销',
+          onAction: () => {
+            state.excerpts = Core.normalizeExcerpts(state.excerpts.concat([removed]));
+            storageSet(KEYS.excerpts, state.excerpts);
+            renderExcerpts();
+            updateMineSearchUi();
+            toast('已恢复摘录');
           },
         });
       }

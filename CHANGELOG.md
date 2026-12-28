@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [7.0.0] - 2026-12-28
+
+### 新增
+
+- **我的摘录（摘录本）**：在「我的」里随时摘下一句喜欢的句子和出处（按时间倒序，最多 300 条），支持搜索、复制、删除与撤销；空内容、重复内容会给出提示。
+- 核心新增 `normalizeExcerpts` / `addExcerpt` / `removeExcerpt` / `filterExcerpts` 纯函数与单元测试。
+
+### 调整
+
+- **备份 v5**：导出/导入的备份包新增摘录（`excerpts`），旧版备份（schema v2–v4）继续兼容；Markdown 手账导出新增「我的摘录」章节。
+- 前端版本 6.0.0 → 7.0.0；Service Worker 版本 v20 → v21。
+
 ## [6.1.0] - 2026-12-28
 
 ### 新增
