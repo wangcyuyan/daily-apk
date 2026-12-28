@@ -1279,3 +1279,6 @@ html[data-theme="dark"][data-skin="indigo"] {
 .daily-card.recall .plain-block,
 .daily-card.recall .practice-grid,
 .daily-card.recall .card-source { filter: blur(0.4rem); opacity: 0.5; pointer-events: none; user-select: none; }
+
+/* v11.7.0 今日页周目标进度条 */
+.hero-goal { margin-top: 0.55rem; max-width: 20rem; }

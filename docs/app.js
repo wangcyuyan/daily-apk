@@ -39,7 +39,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '11.6.0';
+  const APP_VERSION = '11.7.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -651,6 +651,14 @@
     $('#todaySub').textContent = `${Core.sourceLabel(data.source)}。读一点，想一下，用一次。`;
     const unread = Core.countUnread(state.archive, readDates);
     $('#todayMeta').textContent = `本周已读 ${progress.daysRead}/7 · 最长连续 ${progress.longest} 天 · 预计 ${Core.readingMinutes(data)} 分钟${unread ? ` · 待读 ${unread} 期` : ''}`;
+    const heroGoal = $('#todayGoalBar');
+    if (heroGoal) {
+      const goalInfo = Core.weekGoalProgress(readDatesArray(), today, state.goal);
+      const pct = Math.round(goalInfo.ratio * 100);
+      heroGoal.style.width = `${pct}%`;
+      const barWrap = heroGoal.parentElement;
+      if (barWrap) barWrap.setAttribute('aria-valuenow', String(pct));
+    }
     $('#dataMeta').textContent = `本页数据：${sourceMeta(data)}。`;
     $('#streakNum').textContent = String(progress.streak);
 
