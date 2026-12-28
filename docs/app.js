@@ -30,7 +30,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '8.1.0';
+  const APP_VERSION = '8.2.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -1880,6 +1880,12 @@
       catch (e) { throw new Error('文件不是合法的 JSON'); }
       const parsed = Core.normalizeBackup(obj);
       if (!parsed.ok) throw new Error(parsed.error);
+      const summary = [];
+      if (parsed.data.readDates.length) summary.push(`${parsed.data.readDates.length} 天打卡`);
+      if (Object.keys(parsed.data.favorites).length) summary.push(`${Object.keys(parsed.data.favorites).length} 条收藏`);
+      if (Object.keys(parsed.data.notes).length) summary.push(`${Object.keys(parsed.data.notes).length} 篇笔记`);
+      if (parsed.data.excerpts && parsed.data.excerpts.length) summary.push(`${parsed.data.excerpts.length} 条摘录`);
+      if (!window.confirm(`即将导入备份（${summary.join('、') || '空备份'}），与现有数据合并，不删除已有内容。继续？`)) return;
       const current = {
         readDates: readDatesArray(),
         favorites: state.favorites,
