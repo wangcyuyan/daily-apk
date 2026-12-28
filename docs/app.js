@@ -35,7 +35,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '10.0.0';
+  const APP_VERSION = '10.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -1136,6 +1136,7 @@
     updateReaderReadButton();
     updateReaderNav();
     renderFocusButton();
+    updateReaderSelectionBtn();
     const modal = $('#readerModal');
     modal.hidden = false;
     document.body.classList.add('modal-open');
@@ -1185,6 +1186,51 @@
     modal.hidden = true;
     document.body.classList.remove('modal-open');
     state.readerDate = null;
+    const selBtn = $('#readerExcerptSelBtn');
+    if (selBtn) selBtn.hidden = true;
+  }
+
+  function readerSelection() {
+    const sel = window.getSelection ? window.getSelection() : null;
+    if (!sel || sel.isCollapsed) return null;
+    const text = String(sel.toString() || '').replace(/\s+/g, ' ').trim();
+    if (!text) return null;
+    const body = $('#readerBody');
+    if (!body) return null;
+    let node = sel.anchorNode;
+    if (node && node.nodeType === 3) node = node.parentNode;
+    if (!node || !body.contains(node)) return null;
+    const cardEl = node.nodeType === 1 && node.closest ? node.closest('.daily-card') : null;
+    return {
+      text: text.slice(0, 500),
+      date: (cardEl && cardEl.dataset.date) || state.readerDate || '',
+      kind: (cardEl && cardEl.dataset.kind) || '',
+    };
+  }
+
+  function updateReaderSelectionBtn() {
+    const btn = $('#readerExcerptSelBtn');
+    if (!btn) return;
+    const modal = $('#readerModal');
+    if (!modal || modal.hidden) { btn.hidden = true; return; }
+    btn.hidden = !readerSelection();
+  }
+
+  function saveSelectedExcerpt() {
+    const info = readerSelection();
+    if (!info) { toast('先在正文里选中一段文字'); return; }
+    const entry = info.date ? getEntry(info.date) : null;
+    const card = entry && info.kind ? entry[info.kind] : null;
+    const from = [card && card.title, card && card.source].filter(Boolean).join(' · ') || '每日一思';
+    const res = Core.addExcerpt(state.excerpts, info.text, from, info.date || Core.todayISO());
+    if (!res.ok) { toast(res.error || '摘录失败'); return; }
+    state.excerpts = res.excerpts;
+    storageSet(KEYS.excerpts, state.excerpts);
+    renderExcerpts();
+    updateMineSearchUi();
+    try { window.getSelection().removeAllRanges(); } catch (e) { /* ignore */ }
+    updateReaderSelectionBtn();
+    toast('已存入摘录本');
   }
 
   function saveReaderPosition() {
@@ -2633,6 +2679,11 @@
     });
     const readerFocusBtn = $('#readerFocusBtn');
     if (readerFocusBtn) readerFocusBtn.addEventListener('click', toggleFocus);
+    const readerSelBtn = $('#readerExcerptSelBtn');
+    if (readerSelBtn) readerSelBtn.addEventListener('click', saveSelectedExcerpt);
+    document.addEventListener('selectionchange', () => {
+      if (state.readerDate) updateReaderSelectionBtn();
+    });
     const readerScroll = $('#readerModal');
     if (readerScroll) readerScroll.addEventListener('scroll', () => {
       const max = readerScroll.scrollHeight - readerScroll.clientHeight;
