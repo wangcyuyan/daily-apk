@@ -24,13 +24,14 @@
     focus: 'dfh:focus',
     excerpts: 'dfh:excerpts',
     skin: 'dfh:skin',
+    fontFamily: 'dfh:fontFamily',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '8.3.0';
+  const APP_VERSION = '8.4.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -74,6 +75,7 @@
     theme: 'light',
     font: 1,
     skin: 'paper',
+    fontFamily: 'serif',
     installPrompt: null,
     noteTimer: null,
     focusUntil: 0,
@@ -129,6 +131,7 @@
     const font = Number(storageGet(KEYS.font, 1));
     state.font = Number.isFinite(font) && font >= 0 && font <= 3 ? Math.round(font) : 1;
     state.skin = Core.normalizeSkin(storageGet(KEYS.skin, null));
+    state.fontFamily = storageGet(KEYS.fontFamily, null) === 'sans' ? 'sans' : 'serif';
   }
 
   function saveUserData() {
@@ -222,6 +225,23 @@
     storageSet(KEYS.skin, state.skin);
     applySkin();
     toast(`配色：${SKIN_LABELS[state.skin] || state.skin}`);
+  }
+
+  function applyFontFamily() {
+    const family = state.fontFamily === 'sans' ? 'sans' : 'serif';
+    document.documentElement.dataset.fontFamily = family;
+    $$('[data-font-family]').forEach((btn) => {
+      const active = btn.dataset.fontFamily === family;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function pickFontFamily(value) {
+    state.fontFamily = value === 'sans' ? 'sans' : 'serif';
+    storageSet(KEYS.fontFamily, state.fontFamily);
+    applyFontFamily();
+    toast(`字体：${state.fontFamily === 'sans' ? '黑体' : '宋体'}`);
   }
 
   // ---------- 小工具 ----------
@@ -2432,6 +2452,7 @@
     if (clearBtn) clearBtn.addEventListener('click', clearLocalData);
     $$('[data-font-delta]').forEach((btn) => btn.addEventListener('click', () => changeFont(Number(btn.dataset.fontDelta))));
     $$('[data-skin-pick]').forEach((btn) => btn.addEventListener('click', () => pickSkin(btn.dataset.skinPick)));
+    $$('[data-font-family]').forEach((btn) => btn.addEventListener('click', () => pickFontFamily(btn.dataset.fontFamily)));
     const closeReaderBtn = $('#closeReaderBtn');
     if (closeReaderBtn) closeReaderBtn.addEventListener('click', closeReader);
     const modal = $('#readerModal');
@@ -2773,6 +2794,7 @@
     applyTheme();
     applyFont();
     applySkin();
+    applyFontFamily();
     const versionEl = $('#appVersion');
     if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
     bindEvents();

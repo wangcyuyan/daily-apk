@@ -1219,3 +1219,5 @@ html[data-theme="dark"][data-skin="indigo"] {
   color: var(--ink);
 }
 .today-excerpt-from { margin: 0; font-size: 0.82rem; color: var(--muted); }
+
+:root[data-font-family="sans"] { --serif: var(--sans); }

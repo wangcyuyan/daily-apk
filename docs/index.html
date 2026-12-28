@@ -32,6 +32,8 @@
         try { savedSkin = JSON.parse(savedSkin || 'null'); } catch (e2) { savedSkin = null; }
         var skins = ['paper', 'jade', 'amber', 'indigo'];
         document.documentElement.dataset.skin = skins.indexOf(savedSkin) >= 0 ? savedSkin : 'paper';
+        var savedFamily = localStorage.getItem('dfh:fontFamily');
+        document.documentElement.dataset.fontFamily = savedFamily === 'sans' ? 'sans' : 'serif';
       } catch (e) { /* 隐私模式下忽略 */ }
     })();
   </script>
@@ -291,6 +293,13 @@
               <button type="button" class="step-btn" data-font-delta="-1" aria-label="减小字号">A-</button>
               <span id="fontValue">标准</span>
               <button type="button" class="step-btn" data-font-delta="1" aria-label="增大字号">A+</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span>正文字体</span>
+            <div class="skin-chips" role="group" aria-label="正文字体">
+              <button type="button" class="skin-chip" data-font-family="serif" aria-pressed="true">宋体</button>
+              <button type="button" class="skin-chip" data-font-family="sans" aria-pressed="false">黑体</button>
             </div>
           </div>
           <div class="setting-row">
