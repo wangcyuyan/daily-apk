@@ -2,6 +2,13 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [8.8.0] - 2026-12-28
+
+### 新增
+
+- **笔记字数提示**：今日随想保存状态显示已写字数（不含空白），core 新增 `countTextChars`。
+- 前端版本 8.7.0 → 8.8.0；Service Worker 版本 v38 → v39。
+
 ## [8.7.0] - 2026-12-28
 
 ### 新增

@@ -763,6 +763,13 @@ test('buildDayMarkdown renders both cards for one day (v7.7.0)', () => {
   assert.equal(Core.buildDayMarkdown({ date: 'bad' }), '');
 });
 
+test('countTextChars ignores whitespace and counts unicode chars (v8.8.0)', () => {
+  assert.equal(Core.countTextChars(' 你好 世界 '), 4);
+  assert.equal(Core.countTextChars('a b\nc'), 3);
+  assert.equal(Core.countTextChars(''), 0);
+  assert.equal(Core.countTextChars(null), 0);
+});
+
 test('countUnread counts archive entries without a read mark (v8.6.0)', () => {
   const list = [entry('2026-12-28'), entry('2026-12-27'), entry('bad')];
   assert.equal(Core.countUnread(list, ['2026-12-28']), 1);

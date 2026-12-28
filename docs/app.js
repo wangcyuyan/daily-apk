@@ -32,7 +32,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '8.7.0';
+  const APP_VERSION = '8.8.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -601,7 +601,7 @@
     if (document.activeElement !== textarea || textarea.value !== nextValue) {
       textarea.value = nextValue;
     }
-    $('#noteStatus').textContent = note && note.text ? `已保存 ${formatTime(note.updatedAt)}` : '仅保存在本机';
+    $('#noteStatus').textContent = note && note.text ? `已保存 ${formatTime(note.updatedAt)} · ${Core.countTextChars(note.text)} 字` : '仅保存在本机';
     renderReview();
   }
 
@@ -832,7 +832,7 @@
       }
       storageSet(KEYS.notes, state.notes);
       const status = $('#noteStatus');
-      if (status) status.textContent = text.trim() ? `已保存 ${formatTime(new Date().toISOString())}` : '仅保存在本机';
+      if (status) status.textContent = text.trim() ? `已保存 ${formatTime(new Date().toISOString())} · ${Core.countTextChars(text)} 字` : '仅保存在本机';
     };
     if (state.noteTimer) { clearTimeout(state.noteTimer); state.noteTimer = null; }
     if (immediate) { apply(); return; }

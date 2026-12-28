@@ -349,6 +349,10 @@
     return list;
   }
 
+  function countTextChars(text) {
+    return Array.from(String(text == null ? '' : text).replace(/\s+/g, '')).length;
+  }
+
   function truncateText(text, max) {
     const value = String(text == null ? '' : text);
     const limit = Math.max(1, Number(max) || 60);
@@ -1106,7 +1110,7 @@
     buildHeatmap, buildDayMarkdown, buildMarkdownExport, buildRoute, buildShareText, buildWeeklyMarkdown,
     buildWeeklyReview, calcLongestStreak, entryNeighbors, escapeRegExp, filterEntries,
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
-    pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
+    pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText, countTextChars,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
     filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, totalFocusSeconds, countUnread, normalizeReminder,
