@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '13.6.0';
+  const APP_VERSION = '13.7.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -103,6 +103,7 @@
     focus: {},
     excerpts: [],
     excerptSpotlightSeed: 0,
+    excerptEditIndex: null,
     todayExcerptItem: null,
     calendarMonth: '',
   };
@@ -1919,6 +1920,7 @@
         meta.appendChild(makeButton('mini-btn', `原文 · ${Core.shortDate(item.date)}`, { 'data-open-reader': item.date }));
       }
       const actions = node('div', 'excerpt-actions');
+      actions.appendChild(makeButton('mini-btn', '编辑', { 'data-edit-excerpt': index }));
       actions.appendChild(makeButton('mini-btn', '复制', { 'data-copy-excerpt': index }));
       actions.appendChild(makeButton('mini-btn', '存图', { 'data-share-excerpt': index }));
       actions.appendChild(makeButton('mini-btn', '删除', { 'data-remove-excerpt': index }));
@@ -1932,15 +1934,21 @@
     const textInput = $('#excerptText');
     const fromInput = $('#excerptFrom');
     if (!textInput) return;
-    const result = Core.addExcerpt(state.excerpts, textInput.value, fromInput ? fromInput.value : '', new Date().toISOString());
+    const editIdx = state.excerptEditIndex;
+    const editing = editIdx != null && Boolean(state.excerpts[editIdx]);
+    const base = editing ? Core.removeExcerpt(state.excerpts, editIdx) : state.excerpts;
+    const result = Core.addExcerpt(base, textInput.value, fromInput ? fromInput.value : '', new Date().toISOString());
     if (!result.ok) { toast(result.error); return; }
     state.excerpts = result.excerpts;
+    state.excerptEditIndex = null;
     storageSet(KEYS.excerpts, state.excerpts);
     textInput.value = '';
     if (fromInput) fromInput.value = '';
+    const addBtn = $('#excerptAddBtn');
+    if (addBtn) addBtn.textContent = '＋ 加入摘录';
     renderExcerpts();
     updateMineSearchUi();
-    toast('摘录已保存');
+    toast(editing ? '摘录已更新' : '摘录已保存');
   }
 
   async function shareExcerptCard(item) {
@@ -3444,6 +3452,20 @@
         if (card) card.classList.toggle('recall', on);
         target.textContent = on ? '👁 显示内容' : '👁 遮住回忆';
         target.setAttribute('aria-pressed', on ? 'true' : 'false');
+        return;
+      }
+      if (target.dataset.editExcerpt !== undefined) {
+        const index = Number(target.dataset.editExcerpt);
+        const item = state.excerpts[index];
+        if (!item) return;
+        state.excerptEditIndex = index;
+        const textInput = $('#excerptText');
+        const fromInput = $('#excerptFrom');
+        if (textInput) { textInput.value = item.text; textInput.focus(); }
+        if (fromInput) fromInput.value = item.from || '';
+        const addBtn = $('#excerptAddBtn');
+        if (addBtn) addBtn.textContent = '保存修改';
+        toast('正在编辑这条摘录，改完点「保存修改」');
         return;
       }
       if (target.dataset.copyExcerpt !== undefined) {
