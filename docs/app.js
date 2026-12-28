@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '14.5.0';
+  const APP_VERSION = '14.6.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1208,8 +1208,11 @@
     box.hidden = !items.length;
     if (!items.length) return;
     box.appendChild(node('span', 'history-label', '最近搜索'));
-    items.forEach((q) => {
-      box.appendChild(makeButton('chip history-chip', q, { 'data-history': q, 'aria-label': `搜索 ${q}` }));
+    items.forEach((q, i) => {
+      const wrap = node('span', 'history-item');
+      wrap.appendChild(makeButton('chip history-chip', q, { 'data-history': q, 'aria-label': `搜索 ${q}` }));
+      wrap.appendChild(makeButton('history-del', '×', { 'data-history-remove': String(i), 'aria-label': `删除搜索记录 ${q}` }));
+      box.appendChild(wrap);
     });
     box.appendChild(makeButton('link-btn', '清除', { 'data-action': 'clear-history' }));
   }
@@ -3276,6 +3279,16 @@
         storageSet(KEYS.goal, state.goal);
         renderGoal();
         toast(`每周目标已设为 ${state.goal} 天`);
+        return;
+      }
+      if (target.dataset.historyRemove != null) {
+        const idx = Number(target.dataset.historyRemove);
+        if (Number.isInteger(idx) && idx >= 0 && idx < state.searchHistory.length) {
+          state.searchHistory.splice(idx, 1);
+          storageSet(KEYS.history, state.searchHistory);
+          renderSearchHistory();
+          toast('已删除这条搜索记录');
+        }
         return;
       }
       if (target.dataset.history) {

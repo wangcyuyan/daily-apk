@@ -1406,3 +1406,8 @@ i.heat-cell[data-open-reader]:hover { border-color: var(--accent); }
   transition: width 0.08s linear;
 }
 body.modal-open .scroll-progress { opacity: 0; }
+
+/* v14.6.0 搜索历史可逐条删除 */
+.history-item{display:inline-flex;align-items:center;gap:0}
+.history-del{border:0;background:none;color:var(--muted);font-size:.9rem;line-height:1;padding:0 .25rem;cursor:pointer}
+.history-del:hover{color:var(--danger)}
