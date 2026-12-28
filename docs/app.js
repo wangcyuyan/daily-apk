@@ -39,7 +39,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '11.1.0';
+  const APP_VERSION = '11.2.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1671,6 +1671,7 @@
     const tools = node('div', 'panel-tools');
     tools.appendChild(node('span', 'panel-count', `${report.year} 年`));
     tools.appendChild(makeButton('link-btn', '复制', { 'data-action': 'copy-yearly', 'aria-label': '复制年度回顾 Markdown' }));
+    tools.appendChild(makeButton('link-btn', '存图', { 'data-action': 'share-yearly', 'aria-label': '生成年度回顾分享图' }));
     head.appendChild(tools);
     panel.appendChild(head);
     const summary = node('p', 'weekly-summary');
@@ -1964,6 +1965,86 @@
         if (!blob) { toast('生成失败'); return; }
         downloadBlob(`每日一思-本月回顾-${report.month}.png`, blob);
         toast('本月回顾卡片已生成');
+      }, 'image/png');
+    } catch (e) { toast('生成失败：' + (e.message || '浏览器不支持')); }
+  }
+
+  async function shareYearlyCard(report) {
+    if (!report) return;
+    try {
+      const W = 1080, pad = 90, maxW = W - pad * 2;
+      const sans = '"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
+      const barsH = 220;
+      const H = 660 + barsH + 120;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#fbf7ee');
+      bg.addColorStop(1, '#efe6d5');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#1b7a66';
+      ctx.fillRect(0, 0, W, 14);
+      ctx.strokeStyle = 'rgba(31,28,24,.12)';
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, 26, 40, W - 52, H - 80, 32);
+      ctx.stroke();
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
+      let y = 112;
+      ctx.fillStyle = '#2c2924';
+      ctx.font = `bold 34px ${sans}`;
+      ctx.fillText('每日一思', pad, y);
+      ctx.fillStyle = '#8a7f70';
+      ctx.font = `28px ${sans}`;
+      ctx.fillText('年度回顾', pad + 172, y + 5);
+      ctx.textAlign = 'right';
+      ctx.fillText(`${report.year} 年`, W - pad, y + 5);
+      ctx.textAlign = 'left';
+      y += 110;
+      ctx.fillStyle = '#1b7a66';
+      ctx.font = `bold 96px ${sans}`;
+      ctx.fillText(String(report.readDays), pad, y);
+      const statW = ctx.measureText(String(report.readDays)).width;
+      ctx.fillStyle = '#2c2924';
+      ctx.font = `34px ${sans}`;
+      ctx.fillText('/ 365 天已读', pad + statW + 14, y + 42);
+      y += 140;
+      ctx.fillStyle = 'rgba(27,122,102,.15)';
+      roundRectPath(ctx, pad, y, maxW, 16, 8);
+      ctx.fill();
+      ctx.fillStyle = '#1b7a66';
+      roundRectPath(ctx, pad, y, Math.max(16, maxW * Math.min(1, report.readDays / 365)), 16, 8);
+      ctx.fill();
+      y += 70;
+      const maxDays = Math.max(1, ...report.months.map((m) => m.readDays));
+      const colW = maxW / 12;
+      report.months.forEach((m, i) => {
+        const x = pad + colW * i + 6;
+        const bw = colW - 12;
+        const h = m.readDays > 0 ? Math.max(10, Math.round((m.readDays / maxDays) * barsH * 0.72)) : 0;
+        ctx.fillStyle = 'rgba(27,122,102,.16)';
+        roundRectPath(ctx, x, y + barsH - h, bw, h, 6);
+        ctx.fill();
+        ctx.fillStyle = '#8a7f70';
+        ctx.font = `24px ${sans}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`${i + 1}月`, x + bw / 2, y + barsH + 14);
+      });
+      ctx.textAlign = 'left';
+      y += barsH + 60;
+      ctx.fillStyle = '#8a7f70';
+      ctx.font = `28px ${sans}`;
+      ctx.fillText(`最长连续 ${report.longestStreak} 天 · 读完 ${report.readEntries} / ${report.totalEntries} 期 · 专注 ${report.focusMinutes} 分钟`, pad, y);
+      y += 54;
+      ctx.fillText(`收藏 ${report.favoritesCount} 条 · 笔记 ${report.notesCount} 篇 · 摘录 ${report.excerptsCount} 条 · 实践 ${report.doneCount} 天`, pad, y);
+      ctx.fillText('每日一思 · 每天两条，读一点，想一下，用一次', pad, H - 96);
+      canvas.toBlob((blob) => {
+        if (!blob) { toast('生成失败'); return; }
+        downloadBlob(`每日一思-年度回顾-${report.year}.png`, blob);
+        toast('年度回顾卡片已生成');
       }, 'image/png');
     } catch (e) { toast('生成失败：' + (e.message || '浏览器不支持')); }
   }
@@ -3094,6 +3175,11 @@
       if (action === 'share-monthly') {
         if (!monthlyReport) return;
         await shareMonthlyCard(monthlyReport);
+        return;
+      }
+      if (action === 'share-yearly') {
+        if (!yearlyReport) return;
+        await shareYearlyCard(yearlyReport);
         return;
       }
       if (action === 'copy-weekly') {
