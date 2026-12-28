@@ -600,6 +600,10 @@
       if (Number.isInteger(fontNum) && fontNum >= 0 && fontNum <= 3) settings.font = fontNum;
       if (SKINS.includes(rawSettings.skin)) settings.skin = rawSettings.skin;
       if (rawSettings.fontFamily === 'serif' || rawSettings.fontFamily === 'sans') settings.fontFamily = rawSettings.fontFamily;
+      const lh = Number(rawSettings.lineHeight);
+      if ([1.65, 1.85, 2.15].includes(lh)) settings.lineHeight = lh;
+      const sr = Number(rawSettings.speechRate);
+      if ([0.8, 1, 1.2, 1.5].includes(sr)) settings.speechRate = sr;
     }
     if (Object.keys(settings).length) data.settings = settings;
     if (goal != null) data.goal = goal;

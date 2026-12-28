@@ -911,3 +911,19 @@ test('buildExcerptsMarkdown renders excerpts with metadata (v9.3.0)', () => {
   assert.equal(Core.buildExcerptsMarkdown([]).includes('（还没有摘录）'), true);
   assert.equal(Core.buildExcerptsMarkdown(null).includes('（还没有摘录）'), true);
 });
+
+test('normalizeBackup carries lineHeight and speechRate settings (v12.4.0)', () => {
+  const parsed = Core.normalizeBackup({
+    app: 'daily-apk',
+    settings: { lineHeight: 2.15, speechRate: 1.2 },
+  });
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.data.settings.lineHeight, 2.15);
+  assert.equal(parsed.data.settings.speechRate, 1.2);
+  const bad = Core.normalizeBackup({
+    app: 'daily-apk',
+    settings: { lineHeight: 3, speechRate: 5 },
+  });
+  assert.equal(bad.ok, true);
+  assert.equal(bad.data.settings, undefined);
+});
