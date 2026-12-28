@@ -796,6 +796,15 @@ test('totalFocusSeconds sums valid focus records only (v8.5.0)', () => {
   assert.equal(Core.totalFocusSeconds(null), 0);
 });
 
+test('oldestUnread finds earliest unread archive date (v9.5.0)', () => {
+  const list = [entry('2026-12-28'), entry('2026-12-26'), entry('2026-12-27'), entry('bad'), null];
+  assert.equal(Core.oldestUnread(list, ['2026-12-26']), '2026-12-27');
+  assert.equal(Core.oldestUnread(list, []), '2026-12-26');
+  assert.equal(Core.oldestUnread(list, ['2026-12-26', '2026-12-27', '2026-12-28']), null);
+  assert.equal(Core.oldestUnread([], []), null);
+  assert.equal(Core.oldestUnread(null, null), null);
+});
+
 test('streakMilestone flags 7/30/100/365 only (v9.4.0)', () => {
   assert.equal(Core.streakMilestone(7), 7);
   assert.equal(Core.streakMilestone(30), 30);

@@ -78,6 +78,14 @@
       .filter((entry) => !set.has(entry.date)).length;
   }
 
+  function oldestUnread(entries, readDates) {
+    const set = new Set(Array.isArray(readDates) ? readDates : []);
+    const list = (Array.isArray(entries) ? entries : [])
+      .filter((entry) => entry && validDate(entry.date) && !set.has(entry.date))
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    return list.length ? list[0].date : null;
+  }
+
   function normalizeCard(card, kind) {
     if (!card || typeof card !== 'object') return null;
     const title = String(card.title || '').trim();
@@ -1131,7 +1139,7 @@
     buildHeatmap, buildDayMarkdown, buildMarkdownExport, buildRoute, buildShareText, buildWeeklyMarkdown,
     buildWeeklyReview, calcLongestStreak, entryNeighbors, escapeRegExp, filterEntries,
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
-    pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText, countTextChars,
+    pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText, countTextChars, oldestUnread,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText, streakMilestone,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
     filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord, totalFocusSeconds, countUnread, normalizeReminder,

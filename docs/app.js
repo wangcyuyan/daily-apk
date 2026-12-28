@@ -33,7 +33,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '9.4.0';
+  const APP_VERSION = '9.5.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -594,6 +594,12 @@
       const show = !!(last && last.date && last.date !== data.date && state.archive.some((entry) => entry.date === last.date));
       resumeBtn.hidden = !show;
       if (show) resumeBtn.textContent = `继续上次阅读 · ${Core.shortDate(last.date)}`;
+    }
+    const unreadBtn = $('#unreadBtn');
+    if (unreadBtn) {
+      const unreadDate = Core.oldestUnread(state.archive, readDatesArray());
+      unreadBtn.hidden = !unreadDate;
+      if (unreadDate) unreadBtn.textContent = `读一期未读 · ${Core.shortDate(unreadDate)}`;
     }
     actionsEl.hidden = false;
     noteCard.hidden = false;
@@ -2539,6 +2545,11 @@
     const resumeBtn = $('#resumeBtn');
     if (resumeBtn) resumeBtn.addEventListener('click', () => {
       if (state.lastRead && state.lastRead.date) openReader(state.lastRead.date);
+    });
+    const unreadBtn = $('#unreadBtn');
+    if (unreadBtn) unreadBtn.addEventListener('click', () => {
+      const date = Core.oldestUnread(state.archive, readDatesArray());
+      if (date) openReader(date);
     });
 
     document.addEventListener('keydown', (e) => {
