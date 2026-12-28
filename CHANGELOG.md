@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [7.3.0] - 2026-12-28
+
+### 新增
+
+- **搜索操作符**：往期搜索支持 `is:fav`（已收藏）、`is:unread`（未读）、`is:read`（已读）、`is:note`（有笔记），可与关键词、标签、月份、收藏筛选叠加使用；占位提示同步更新。
+- 核心 `parseQuery` 增加 `flags`，`searchEntries` 支持按状态操作符过滤，并补齐单元测试。
+
+### 调整
+
+- 前端版本 7.2.0 → 7.3.0；Service Worker 版本 v23 → v24。
+
 ## [7.2.0] - 2026-12-28
 
 ### 新增

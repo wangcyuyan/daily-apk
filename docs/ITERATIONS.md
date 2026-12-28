@@ -142,6 +142,7 @@
 | v7.0.0 | 我的摘录 | `normalizeExcerpts` / `addExcerpt` / `removeExcerpt` / `filterExcerpts`；我的页摘录本面板 + 备份 v5 + Markdown 手账章节 |
 | v7.1.0 | 打卡日历 | `buildCalendar` / `shiftMonth`；我的页按月打卡日历，已读高亮，可翻月与点日期阅读 |
 | v7.2.0 | 配色皮肤 | 宣纸 / 青瓷 / 暖阳 / 靛蓝四套皮肤，`normalizeSkin` 持久化，首屏无闪烁 |
+| v7.3.0 | 搜索操作符 | `is:fav / is:unread / is:read / is:note` 与关键词、标签、月份叠加过滤 |
 
 ```bash
 python -m pytest -q                       # 18 passed

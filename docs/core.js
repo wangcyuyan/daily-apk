@@ -246,11 +246,15 @@
     const raw = String(query == null ? '' : query).trim();
     const tags = [];
     const words = [];
+    const flags = { fav: false, unread: false, read: false, note: false };
     raw.split(/\s+/).filter(Boolean).forEach((token) => {
-      if (token.charAt(0) === '#' && token.length > 1) tags.push(token.slice(1));
+      const lower = token.toLowerCase();
+      const flag = lower.startsWith('is:') ? lower.slice(3) : '';
+      if (flag && Object.prototype.hasOwnProperty.call(flags, flag)) flags[flag] = true;
+      else if (token.charAt(0) === '#' && token.length > 1) tags.push(token.slice(1));
       else words.push(token);
     });
-    return { raw, text: words.join(' '), words, tags };
+    return { raw, text: words.join(' '), words, tags, flags };
   }
 
   // ---------- 搜索历史（v5.0.0） ----------
@@ -306,13 +310,23 @@
       ? opts.readDates
       : new Set(Array.isArray(opts.readDates) ? opts.readDates : []);
     const favorites = opts.favorites && typeof opts.favorites === 'object' ? opts.favorites : {};
+    const notes = opts.notes && typeof opts.notes === 'object' ? opts.notes : {};
     const status = ['all', 'unread', 'fav'].includes(opts.status) ? opts.status : 'all';
     const sort = opts.sort === 'old' ? 'old' : 'new';
+    const flags = parseQuery(opts.query).flags;
     let list = filterEntries(entries, opts.query, opts.tag);
     if (opts.month) list = list.filter((entry) => entry.date.startsWith(`${opts.month}-`));
     if (status === 'unread') list = list.filter((entry) => !readSet.has(entry.date));
     if (status === 'fav') {
       list = list.filter((entry) => favorites[`${entry.date}:psychology`] || favorites[`${entry.date}:mao`]);
+    }
+    if (flags.fav) {
+      list = list.filter((entry) => favorites[`${entry.date}:psychology`] || favorites[`${entry.date}:mao`]);
+    }
+    if (flags.unread) list = list.filter((entry) => !readSet.has(entry.date));
+    if (flags.read) list = list.filter((entry) => readSet.has(entry.date));
+    if (flags.note) {
+      list = list.filter((entry) => typeof notes[entry.date] === 'string' && notes[entry.date].trim().length > 0);
     }
     if (sort === 'old') list = list.slice().reverse();
     return list;

@@ -30,7 +30,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '7.2.0';
+  const APP_VERSION = '7.3.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -881,7 +881,7 @@
 
     const filtered = Core.searchEntries(state.archive, {
       query: state.query, tag: state.tag, status: state.statusFilter, sort: state.sort, month: state.month,
-      readDates, favorites: state.favorites,
+      readDates, favorites: state.favorites, notes: state.notes,
     });
     const countEl = $('#archiveCount');
     if (countEl) {

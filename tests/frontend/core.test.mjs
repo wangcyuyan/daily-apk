@@ -162,8 +162,31 @@ test('sourceLabel covers all sources', () => {
 test('parseQuery splits words and #tags', () => {
   assert.deepEqual(Core.parseQuery('  #决策 心流  损失 '), {
     raw: '#决策 心流  损失', text: '心流 损失', words: ['心流', '损失'], tags: ['决策'],
+    flags: { fav: false, unread: false, read: false, note: false },
   });
-  assert.deepEqual(Core.parseQuery(''), { raw: '', text: '', words: [], tags: [] });
+  assert.deepEqual(Core.parseQuery(''), {
+    raw: '', text: '', words: [], tags: [],
+    flags: { fav: false, unread: false, read: false, note: false },
+  });
+});
+
+test('parseQuery and searchEntries support is: operators (v7.3.0)', () => {
+  const parsed = Core.parseQuery('is:fav 心流 is:note');
+  assert.deepEqual(parsed.words, ['心流']);
+  assert.deepEqual(parsed.flags, { fav: true, unread: false, read: false, note: true });
+  const entries = [
+    entry('2026-12-20'),
+    entry('2026-12-21', { psyTitle: '心流', psyTags: ['心理', '成长'] }),
+  ];
+  const readDates = new Set(['2026-12-20']);
+  const favorites = { '2026-12-21:mao': 1 };
+  const notes = { '2026-12-21': '写一段' };
+  assert.deepEqual(Core.searchEntries(entries, { query: 'is:unread', readDates }).map((e) => e.date), ['2026-12-21']);
+  assert.deepEqual(Core.searchEntries(entries, { query: 'is:read', readDates }).map((e) => e.date), ['2026-12-20']);
+  assert.deepEqual(Core.searchEntries(entries, { query: 'is:fav', favorites }).map((e) => e.date), ['2026-12-21']);
+  assert.deepEqual(Core.searchEntries(entries, { query: 'is:note', notes }).map((e) => e.date), ['2026-12-21']);
+  assert.deepEqual(Core.searchEntries(entries, { query: 'is:unread 心流', readDates }).map((e) => e.date), ['2026-12-21']);
+  assert.deepEqual(Core.searchEntries(entries, { query: 'is:fav is:note', favorites, notes }).map((e) => e.date), ['2026-12-21']);
 });
 
 test('filterEntries supports multi-word AND and #tag tokens', () => {
