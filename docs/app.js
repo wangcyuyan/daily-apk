@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '14.9.0';
+  const APP_VERSION = '15.0.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -3604,6 +3604,28 @@
   }
 
   // ---------- 启动 ----------
+  function applyShareTarget() {
+    let params;
+    try { params = new URLSearchParams(location.search || ''); } catch (err) { return false; }
+    const text = (params.get('text') || '').trim();
+    const title = (params.get('title') || '').trim();
+    const url = (params.get('url') || '').trim();
+    if (!text && !title && !url) return false;
+    const content = text || title;
+    const from = title && text ? title : (url || title || '');
+    history.replaceState(null, '', location.pathname + location.hash);
+    switchTab('mine');
+    const ta = $('#excerptText');
+    const fromInput = $('#excerptFrom');
+    if (ta && content) ta.value = content.slice(0, 500);
+    if (fromInput && from) fromInput.value = from.slice(0, 80);
+    if (ta) {
+      ta.focus();
+      toast('已收到分享内容，保存后会进入你的摘录本');
+    }
+    return true;
+  }
+
   async function init() {
     loadPrefs();
     applyTheme();
@@ -3625,6 +3647,7 @@
     renderAll();
     refreshFavoriteButtons();
     showTabVisual();
+    applyShareTarget();
     renderedKey = currentContentKey();
 
     if (!storageGet(KEYS.welcome, false)) {
