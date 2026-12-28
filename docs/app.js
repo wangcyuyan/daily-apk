@@ -30,7 +30,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '7.4.0';
+  const APP_VERSION = '7.5.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -1518,6 +1518,7 @@
       meta.appendChild(node('span', 'excerpt-from', item.from || '未注明出处'));
       const actions = node('div', 'excerpt-actions');
       actions.appendChild(makeButton('mini-btn', '复制', { 'data-copy-excerpt': index }));
+      actions.appendChild(makeButton('mini-btn', '存图', { 'data-share-excerpt': index }));
       actions.appendChild(makeButton('mini-btn', '删除', { 'data-remove-excerpt': index }));
       meta.appendChild(actions);
       row.appendChild(meta);
@@ -1538,6 +1539,67 @@
     renderExcerpts();
     updateMineSearchUi();
     toast('摘录已保存');
+  }
+
+  async function shareExcerptCard(item) {
+    if (!item) return;
+    try {
+      const W = 1080, pad = 90, maxW = W - pad * 2;
+      const serif = '"Noto Serif SC","Source Han Serif SC","Songti SC","SimSun",serif';
+      const sans = '"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif';
+      const measure = document.createElement('canvas').getContext('2d');
+      measure.font = `52px ${serif}`;
+      const lines = fitLines(measure, `“${item.text}”`, maxW - 46, 12);
+      const fromLines = item.from ? fitLines(measure, `—— ${item.from}`, maxW, 2) : [];
+      const H = Math.max(720, 150 + 70 + lines.length * 82 + 60 + fromLines.length * 46 + 140);
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#fbf7ee');
+      bg.addColorStop(1, '#efe6d5');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#1b7a66';
+      ctx.fillRect(0, 0, W, 14);
+      ctx.strokeStyle = 'rgba(31,28,24,.12)';
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, 26, 40, W - 52, H - 80, 32);
+      ctx.stroke();
+      ctx.textBaseline = 'top';
+      ctx.textAlign = 'left';
+      let y = 112;
+      ctx.fillStyle = '#2c2924';
+      ctx.font = `bold 34px ${sans}`;
+      ctx.fillText('每日一思', pad, y);
+      ctx.fillStyle = '#8a7f70';
+      ctx.font = `28px ${sans}`;
+      ctx.fillText('我的摘录', pad + 172, y + 5);
+      ctx.textAlign = 'right';
+      ctx.fillText(Core.shortDate(Core.todayISO()), W - pad, y + 5);
+      ctx.textAlign = 'left';
+      y += 100;
+      ctx.fillStyle = '#1b7a66';
+      ctx.fillRect(pad, y + 8, 6, lines.length * 82 - 16);
+      ctx.fillStyle = '#2c2924';
+      ctx.font = `52px ${serif}`;
+      lines.forEach((line) => { ctx.fillText(line, pad + 44, y); y += 82; });
+      y += 44;
+      if (fromLines.length) {
+        ctx.fillStyle = '#8a7f70';
+        ctx.font = `34px ${sans}`;
+        fromLines.forEach((line) => { ctx.fillText(line, pad + 44, y); y += 46; });
+      }
+      ctx.fillStyle = '#8a7f70';
+      ctx.font = `28px ${sans}`;
+      ctx.fillText('每日一思 · 每天两条，读一点，想一下，用一次', pad, H - 96);
+      canvas.toBlob((blob) => {
+        if (!blob) { toast('生成失败'); return; }
+        downloadBlob(`每日一思-摘录-${Core.todayISO()}.png`, blob);
+        toast('摘录卡片已生成');
+      }, 'image/png');
+    } catch (e) { toast('生成失败：' + (e.message || '浏览器不支持')); }
   }
 
   // ---------- 每日提醒（v5.7.0） ----------
@@ -2507,6 +2569,11 @@
             toast('已恢复摘录');
           },
         });
+      }
+      if (target.dataset.shareExcerpt !== undefined) {
+        const item = state.excerpts[Number(target.dataset.shareExcerpt)];
+        if (item) await shareExcerptCard(item);
+        return;
       }
     });
 
