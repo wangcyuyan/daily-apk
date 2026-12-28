@@ -594,6 +594,26 @@
     return count;
   }
 
+  // ---------- 语音朗读（v4.1.0） ----------
+  function speechText(entry, kind) {
+    if (!entry || typeof entry !== 'object') return '';
+    const single = kind === 'psychology' || kind === 'mao';
+    const kinds = single ? [kind] : ['psychology', 'mao'];
+    const parts = [];
+    if (!single) parts.push(longDate(entry.date));
+    kinds.forEach((k) => {
+      const card = entry[k];
+      if (!card || typeof card !== 'object') return;
+      parts.push(`${KIND_LABEL[k]}：${card.title || ''}`);
+      const quote = k === 'psychology' ? card.content : card.excerpt;
+      if (quote) parts.push(`原文：${quote}`);
+      if (card.plain) parts.push(`大白话：${card.plain}`);
+      if (card.action) parts.push(`今日一用：${card.action}`);
+      if (card.question) parts.push(`想一想：${card.question}`);
+    });
+    return parts.filter(Boolean).join('\n');
+  }
+
   return {
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
@@ -601,6 +621,6 @@
     buildWeeklyReview, calcLongestStreak, entryNeighbors, escapeRegExp, filterEntries,
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
-    weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount,
+    weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
   };
 });

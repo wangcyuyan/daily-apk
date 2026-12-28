@@ -366,3 +366,16 @@ test('review queue filters by due date and orders oldest first', () => {
   assert.equal(Core.reviewDueCount(review, '2026-12-22'), 3);
   assert.equal(Core.reviewDueCount(null, '2026-12-22'), 0);
 });
+
+test('speechText includes both cards or one card', () => {
+  const e = entry('2026-12-21', { psyTitle: '心流', maoTitle: '实事求是' });
+  const all = Core.speechText(e);
+  assert.match(all, /心理哲学：心流/);
+  assert.match(all, /毛选精选：实事求是/);
+  assert.match(all, /大白话：/);
+  assert.match(all, /今日一用：/);
+  const one = Core.speechText(e, 'mao');
+  assert.match(one, /毛选精选：实事求是/);
+  assert.doesNotMatch(one, /心理哲学：心流/);
+  assert.equal(Core.speechText(null), '');
+});

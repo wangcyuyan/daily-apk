@@ -20,7 +20,7 @@
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '4.0.0';
+  const APP_VERSION = '4.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -28,6 +28,7 @@
   let toastTimer = null;
   let searchTimer = null;
   let weeklyReview = null;
+  let speechBusy = false;
 
   const state = {
     data: null,
@@ -430,6 +431,12 @@
     const copyBtn = makeButton('tool-btn', '⧉ 复制文字', { 'data-copy-kind': kind, 'data-date': entry.date, 'aria-label': `复制${label}文字` });
     const shareBtn = makeButton('tool-btn', '▣ 生成分享图', { 'data-share-kind': kind, 'data-date': entry.date, 'aria-label': `生成${label}分享卡片` });
     tools.append(favBtn, copyBtn, shareBtn);
+    if (canSpeak()) {
+      tools.append(makeButton('tool-btn', '🔊 朗读', {
+        'data-speak-kind': kind, 'data-date': entry.date,
+        'aria-label': `朗读${label}`, 'aria-pressed': 'false',
+      }));
+    }
     article.appendChild(tools);
     return article;
   }
@@ -611,6 +618,67 @@
     toast(wasRead
       ? '已取消这天的打卡'
       : `已打卡，连续阅读 ${Core.calcStreak(readDatesArray(), Core.todayISO())} 天`);
+  }
+
+  // ---------- 语音朗读（v4.1.0） ----------
+  function canSpeak() {
+    return typeof window !== 'undefined'
+      && 'speechSynthesis' in window
+      && typeof window.SpeechSynthesisUtterance !== 'undefined';
+  }
+
+  function syncSpeakButtons(date, kind) {
+    $$('[data-speak-kind]').forEach((btn) => {
+      const active = speechBusy && btn.dataset.date === date && btn.dataset.speakKind === kind;
+      btn.classList.toggle('is-speaking', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      btn.textContent = active ? '⏹ 停止朗读' : '🔊 朗读';
+    });
+  }
+
+  function stopSpeech(silent) {
+    if (canSpeak()) {
+      try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    }
+    speechBusy = false;
+    $$('[data-speak-kind]').forEach((btn) => {
+      btn.classList.remove('is-speaking');
+      btn.setAttribute('aria-pressed', 'false');
+      btn.textContent = '🔊 朗读';
+    });
+    if (!silent && canSpeak()) announce('已停止朗读');
+  }
+
+  function speakEntry(date, kind) {
+    if (!canSpeak()) { toast('当前浏览器不支持语音朗读'); return; }
+    const entry = getEntry(date);
+    if (!entry) return;
+    if (speechBusy) { stopSpeech(); return; }
+    const synth = window.speechSynthesis;
+    const text = Core.speechText(entry, kind);
+    if (!text) { toast('没有可朗读的内容'); return; }
+    const utterance = new window.SpeechSynthesisUtterance(text);
+    utterance.lang = 'zh-CN';
+    utterance.rate = 1;
+    try {
+      const voices = typeof synth.getVoices === 'function' ? synth.getVoices() : [];
+      const voice = voices.find((v) => /^zh[-_]CN/i.test(v.lang)) || voices.find((v) => /^zh/i.test(v.lang));
+      if (voice) utterance.voice = voice;
+    } catch (e) { /* ignore */ }
+    const finish = () => {
+      speechBusy = false;
+      syncSpeakButtons(date, kind);
+    };
+    utterance.onend = finish;
+    utterance.onerror = finish;
+    speechBusy = true;
+    try { synth.speak(utterance); } catch (e) {
+      speechBusy = false;
+      toast('朗读启动失败');
+      return;
+    }
+    syncSpeakButtons(date, kind);
+    toast('开始朗读，再点一次停止');
   }
 
   function afterUserDataChange() {
@@ -831,6 +899,7 @@
 
   // ---------- 阅读弹层 ----------
   function openReader(date, options) {
+    stopSpeech(true);
     const opts = options || {};
     const entry = getEntry(date);
     if (!entry) { toast('暂时找不到这一期内容'); return; }
@@ -883,6 +952,7 @@
   }
 
   function hideReader() {
+    stopSpeech(true);
     const modal = $('#readerModal');
     if (!modal || modal.hidden) return;
     modal.hidden = true;
@@ -1485,6 +1555,7 @@
   }
 
   function switchTab(tab, options) {
+    stopSpeech(true);
     const opts = options || {};
     if (!TABS.includes(tab)) tab = 'today';
     state.tab = tab;
@@ -1680,6 +1751,10 @@
         storageSet(KEYS.review, state.review);
         renderReview();
         toast(`下次复习：${Core.longDate(next.due)}`);
+        return;
+      }
+      if (target.dataset.speakKind) {
+        speakEntry(target.dataset.date, target.dataset.speakKind);
         return;
       }
       if (target.dataset.favKey) {
