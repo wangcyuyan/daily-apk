@@ -28,13 +28,14 @@
     lastRead: 'dfh:lastRead',
     milestones: 'dfh:milestones',
     goalCelebrated: 'dfh:goalCelebrated',
+    done: 'dfh:done',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '9.7.0';
+  const APP_VERSION = '9.8.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -76,6 +77,7 @@
     lastRead: null,
     milestones: [],
     goalCelebrated: '',
+    done: {},
     reminder: { enabled: false, time: '08:00' },
     reminderLast: '',
     theme: 'light',
@@ -136,6 +138,8 @@
     const milestones = storageGet(KEYS.milestones, []);
     state.milestones = Array.isArray(milestones) ? milestones.filter((n) => Number.isFinite(Number(n))).map(Number) : [];
     state.goalCelebrated = String(storageGet(KEYS.goalCelebrated, '') || '');
+    const done = storageGet(KEYS.done, {});
+    state.done = done && typeof done === 'object' && !Array.isArray(done) ? done : {};
 
     const savedTheme = storageGet(KEYS.theme, null);
     state.theme = ['auto', 'light', 'dark'].includes(savedTheme) ? savedTheme : 'auto';
@@ -151,6 +155,7 @@
     storageSet(KEYS.notes, state.notes);
     storageSet(KEYS.review, state.review);
     storageSet(KEYS.excerpts, state.excerpts);
+    storageSet(KEYS.done, state.done);
   }
 
   function readDatesArray() { return Array.from(state.read).sort(); }
@@ -505,6 +510,12 @@
     const actionBox = node('div', 'practice action');
     actionBox.appendChild(node('span', 'section-kicker', '今日一用'));
     appendHighlighted(actionBox, 'p', null, card.action, opts.highlight || '');
+    if (entry.date === Core.todayISO()) {
+      const done = Boolean(state.done[entry.date]);
+      actionBox.appendChild(makeButton(`tool-btn done-btn${done ? ' active' : ''}`, done ? '✓ 今日一用已完成' : '○ 我做到了', {
+        'data-mark-done': entry.date, 'aria-pressed': done ? 'true' : 'false',
+      }));
+    }
     const questionBox = node('div', 'practice question');
     questionBox.appendChild(node('span', 'section-kicker', '想一想'));
     appendHighlighted(questionBox, 'p', null, card.question, opts.highlight || '');
@@ -2676,6 +2687,14 @@
         rememberSearch(q);
         renderArchive();
         replaceRoute();
+        return;
+      }
+      if (target.dataset.markDone) {
+        const date = target.dataset.markDone;
+        if (state.done[date]) delete state.done[date]; else state.done[date] = true;
+        storageSet(KEYS.done, state.done);
+        renderToday();
+        toast(state.done[date] ? '今日一用已标记完成' : '已取消完成标记');
         return;
       }
       if (target.dataset.favKey) {
