@@ -1392,3 +1392,17 @@ html[data-theme="dark"][data-skin="slate"] {
 /* v13.5.0 热力图可点击 */
 i.heat-cell[data-open-reader] { cursor: pointer; }
 i.heat-cell[data-open-reader]:hover { border-color: var(--accent); }
+
+/* ---------- 顶部阅读进度条（v14.1.0） ---------- */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0;
+  background: var(--accent);
+  z-index: 120;
+  pointer-events: none;
+  transition: width 0.08s linear;
+}
+body.modal-open .scroll-progress { opacity: 0; }

@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '14.0.0';
+  const APP_VERSION = '14.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -2905,8 +2905,13 @@
   // ---------- 回到顶部（v10.8.0） ----------
   function updateToTopBtn() {
     const btn = $('#toTopBtn');
-    if (!btn) return;
-    btn.hidden = Boolean(state.readerDate) || window.scrollY < 600;
+    if (btn) btn.hidden = Boolean(state.readerDate) || window.scrollY < 600;
+    const bar = $('#scrollProgress');
+    if (bar) {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = max > 0 ? Math.max(0, Math.min(100, (window.scrollY / max) * 100)) : 0;
+      bar.style.width = pct.toFixed(2) + '%';
+    }
   }
 
   // ---------- 事件绑定 ----------
@@ -3559,6 +3564,7 @@
     const toTopBtn = $('#toTopBtn');
     if (toTopBtn) toTopBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
     window.addEventListener('scroll', updateToTopBtn, { passive: true });
+    window.addEventListener('resize', updateToTopBtn, { passive: true });
     updateToTopBtn();
   }
 
