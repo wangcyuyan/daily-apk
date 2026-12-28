@@ -22,6 +22,7 @@
     reminder: 'dfh:reminder',
     reminderLast: 'dfh:reminderLast',
     focus: 'dfh:focus',
+    focusMinutes: 'dfh:focusMinutes',
     excerpts: 'dfh:excerpts',
     skin: 'dfh:skin',
     fontFamily: 'dfh:fontFamily',
@@ -35,10 +36,10 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '10.5.0';
+  const APP_VERSION = '10.6.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
-  const FOCUS_MS = 3 * 60 * 1000;
+  const FOCUS_MINUTES = [1, 3, 5, 10];
   let refreshBusy = false;
   let renderedKey = '';
   let toastTimer = null;
@@ -88,6 +89,7 @@
     installPrompt: null,
     noteTimer: null,
     focusUntil: 0,
+    focusMinutes: 3,
     focusTimer: null,
     focusStart: 0,
     focus: {},
@@ -135,6 +137,8 @@
     state.reminderLast = String(storageGet(KEYS.reminderLast, '') || '');
     const focus = storageGet(KEYS.focus, {});
     state.focus = focus && typeof focus === 'object' && !Array.isArray(focus) ? focus : {};
+    const focusMinutes = Number(storageGet(KEYS.focusMinutes, 3));
+    state.focusMinutes = FOCUS_MINUTES.includes(focusMinutes) ? focusMinutes : 3;
     state.excerpts = Core.normalizeExcerpts(storageGet(KEYS.excerpts, []));
     const milestones = storageGet(KEYS.milestones, []);
     state.milestones = Array.isArray(milestones) ? milestones.filter((n) => Number.isFinite(Number(n))).map(Number) : [];
@@ -1281,12 +1285,14 @@
   function renderFocusButton() {
     const btn = $('#readerFocusBtn');
     const label = $('#readerFocus');
+    const select = $('#readerFocusMinutes');
     const running = state.focusUntil > 0;
-    if (btn) btn.textContent = running ? '⏹ 结束专注' : '⏱ 专注 3 分钟';
+    if (btn) btn.textContent = running ? '⏹ 结束专注' : `⏱ 专注 ${state.focusMinutes} 分钟`;
     if (label) {
       label.textContent = running ? `专注中 ${Core.formatMMSS(focusRemaining())}` : '';
       label.hidden = !running;
     }
+    if (select) select.value = String(state.focusMinutes);
   }
 
   function stopFocusTimer() {
@@ -1304,7 +1310,7 @@
   function stopFocus(silent, completed) {
     const running = state.focusUntil > 0;
     if (running) {
-      const elapsed = completed ? Math.round(FOCUS_MS / 1000) : Math.round((Date.now() - state.focusStart) / 1000);
+      const elapsed = completed ? state.focusMinutes * 60 : Math.round((Date.now() - state.focusStart) / 1000);
       recordFocus(elapsed);
     }
     state.focusUntil = 0;
@@ -1315,7 +1321,7 @@
   }
 
   function startFocus() {
-    state.focusUntil = Date.now() + FOCUS_MS;
+    state.focusUntil = Date.now() + state.focusMinutes * 60 * 1000;
     state.focusStart = Date.now();
     stopFocusTimer();
     state.focusTimer = setInterval(() => {
@@ -1329,7 +1335,7 @@
       renderFocusButton();
     }, 500);
     renderFocusButton();
-    toast('开始 3 分钟专注阅读');
+    toast(`开始 ${state.focusMinutes} 分钟专注阅读`);
   }
 
   function toggleFocus() {
@@ -2780,6 +2786,20 @@
     });
     const readerFocusBtn = $('#readerFocusBtn');
     if (readerFocusBtn) readerFocusBtn.addEventListener('click', toggleFocus);
+    const focusMinutesSel = $('#readerFocusMinutes');
+    if (focusMinutesSel) focusMinutesSel.addEventListener('change', () => {
+      if (state.focusUntil > 0) {
+        focusMinutesSel.value = String(state.focusMinutes);
+        toast('专注进行中，结束后再改时长');
+        return;
+      }
+      const minutes = Number(focusMinutesSel.value);
+      if (!FOCUS_MINUTES.includes(minutes)) return;
+      state.focusMinutes = minutes;
+      storageSet(KEYS.focusMinutes, minutes);
+      renderFocusButton();
+      toast(`专注时长已设为 ${minutes} 分钟`);
+    });
     const readerSelBtn = $('#readerExcerptSelBtn');
     if (readerSelBtn) {
       readerSelBtn.addEventListener('mousedown', (e) => e.preventDefault());
