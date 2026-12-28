@@ -1358,3 +1358,19 @@ html[data-theme="dark"][data-skin="slate"] {
 
 /* v11.9.0 备份提示 */
 .mine-actions .backup-info { flex-basis: 100%; margin: 0.2rem 0 0; }
+
+/* v12.5.0 打印优化：只打印今日内容 */
+@media print {
+  .topbar, .tabbar, .today-actions, .note-card, .today-excerpt-card, #toTopBtn,
+  .toast, #statusBanner, .welcome-card, .about-card, #reviewPanel, .streak-badge,
+  .today-hint, #srAnnounce { display: none !important; }
+  body { background: #fff !important; color: #111 !important; }
+  main { padding: 0 !important; }
+  #view-today { display: block !important; }
+  #view-archive, #view-mine { display: none !important; }
+  .daily-card { box-shadow: none !important; border: 1px solid #bbb !important; break-inside: avoid; }
+  .panel, .today-excerpt-card { box-shadow: none !important; }
+  html, body { font-size: 12pt; }
+  a { color: inherit; text-decoration: none; }
+  .card-tools { display: none !important; }
+}
