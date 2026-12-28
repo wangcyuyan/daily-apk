@@ -668,6 +668,78 @@
     }));
   }
 
+  // ---------- 月度报告（v4.4.0） ----------
+  function buildMonthlyReport(input, todayArg) {
+    const data = input || {};
+    const today = validDate(data.today) ? data.today : (validDate(todayArg) ? todayArg : todayISO());
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(data.month || '')) ? data.month : today.slice(0, 7);
+    const year = Number(month.slice(0, 4));
+    const mon = Number(month.slice(5, 7));
+    const daysInMonth = new Date(year, mon, 0).getDate();
+    const archive = Array.isArray(data.archive) ? data.archive : [];
+    const entries = archive
+      .filter((entry) => entry && validDate(entry.date) && entry.date.slice(0, 7) === month)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const readInMonth = (Array.isArray(data.readDates) ? data.readDates : [])
+      .filter((d) => validDate(d) && d.slice(0, 7) === month)
+      .filter((d, i, arr) => arr.indexOf(d) === i)
+      .sort();
+    const readSet = new Set(readInMonth);
+    const favorites = data.favorites && typeof data.favorites === 'object' ? data.favorites : {};
+    const notes = data.notes && typeof data.notes === 'object' ? data.notes : {};
+    const monthNotes = Object.values(notes)
+      .filter((note) => note && validDate(note.date) && note.date.slice(0, 7) === month && String(note.text || '').trim())
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const tags = getAllTags(entries);
+    const readEntries = entries.filter((entry) => readSet.has(entry.date));
+    let minutes = 0;
+    readEntries.forEach((entry) => { minutes += readingMinutes(entry); });
+    return {
+      month, year, mon, daysInMonth,
+      monthStart: `${month}-01`,
+      monthEnd: `${month}-${pad2(daysInMonth)}`,
+      entries,
+      readDates: readInMonth,
+      readDays: readInMonth.length,
+      readEntries: readEntries.length,
+      totalEntries: entries.length,
+      longestStreak: calcLongestStreak(readInMonth),
+      favoritesCount: Object.keys(favorites).filter((k) => {
+        const f = favorites[k];
+        return f && validDate(f.date) && f.date.slice(0, 7) === month;
+      }).length,
+      notes: monthNotes,
+      notesCount: monthNotes.length,
+      tagCounts: tags,
+      topTags: tags.slice(0, 3),
+      minutes,
+    };
+  }
+
+  function buildMonthlyMarkdown(report) {
+    if (!report) return '';
+    const lines = [
+      `# 本月回顾（${report.year} 年 ${report.mon} 月）`,
+      '',
+      `已读 ${report.readDays} / ${report.daysInMonth} 天 · 读完 ${report.readEntries} / ${report.entries.length} 期 · 收藏 ${report.favoritesCount} 条 · 笔记 ${report.notesCount} 篇 · 约 ${report.minutes} 分钟`,
+      '',
+    ];
+    if (report.topTags && report.topTags.length) {
+      lines.push(`常读主题：${report.topTags.map((t) => `${t.tag} ×${t.count}`).join('、')}`, '');
+    }
+    if (report.entries && report.entries.length) {
+      lines.push('本月内容：', '');
+      report.entries.forEach((entry) => {
+        lines.push(`- ${shortDate(entry.date)} · ${entry.psychology.title} / ${entry.mao.title}`);
+      });
+      lines.push('');
+    }
+    (report.notes || []).forEach((note) => {
+      lines.push(`> ${shortDate(note.date)}：${note.text}`);
+    });
+    return lines.join('\n').trim() + '\n';
+  }
+
   return {
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
@@ -676,6 +748,6 @@
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
-    weekGoalProgress, buildAchievements,
+    weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown,
   };
 });

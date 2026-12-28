@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [4.4.0] - 2026-12-28
+
+### 新增
+
+- **月度报告**：「我的」页新增本月回顾面板，展示本月已读天数、读完期数、最长连续天数、阅读时长、常读主题、本月内容列表、收藏与笔记数量；支持一键复制 Markdown。
+- 核心新增 `buildMonthlyReport(input, today)`、`buildMonthlyMarkdown(report)` 及其单元测试。
+
+### 调整
+
+- 版本号 4.3.0 → 4.4.0；Service Worker 缓存名 v8 → v9。
+
 ## [4.3.0] - 2026-12-28
 
 ### 新增

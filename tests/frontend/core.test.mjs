@@ -416,3 +416,39 @@ test('buildAchievements derives badges from reading activity', () => {
   assert.equal(map['streak-30'].earned, false);
   assert.equal(Core.buildAchievements({}).length, 12);
 });
+
+test('buildMonthlyReport and buildMonthlyMarkdown summarize a month', () => {
+  const archive = [
+    { date: '2026-12-01', psychology: { title: 'A', tags: ['认知', '决策'] }, mao: { title: 'B', tags: ['实践'] } },
+    { date: '2026-12-21', psychology: { title: 'C', tags: ['认知'] }, mao: { title: 'D', tags: ['实践', '群众'] } },
+    { date: '2026-11-30', psychology: { title: 'E', tags: ['历史'] }, mao: { title: 'F', tags: ['历史'] } },
+  ];
+  const readDates = ['2026-12-01', '2026-12-21', '2026-12-22', '2026-11-30'];
+  const favorites = {
+    '2026-12-01:mao': { date: '2026-12-01', kind: 'mao' },
+    '2026-11-30:mao': { date: '2026-11-30', kind: 'mao' },
+  };
+  const notes = {
+    '2026-12-21': { date: '2026-12-21', text: 'x' },
+    '2026-12-22': { date: '2026-12-22', text: ' ' },
+    '2026-11-30': { date: '2026-11-30', text: 'y' },
+  };
+  const report = Core.buildMonthlyReport({ archive, readDates, favorites, notes, today: '2026-12-28' });
+  assert.equal(report.month, '2026-12');
+  assert.equal(report.daysInMonth, 31);
+  assert.equal(report.entries.length, 2);
+  assert.equal(report.readDays, 3);
+  assert.equal(report.readEntries, 2);
+  assert.equal(report.longestStreak, 2);
+  assert.equal(report.favoritesCount, 1);
+  assert.equal(report.notesCount, 1);
+  assert.equal(report.minutes, 2);
+  assert.equal(report.topTags.length, 3);
+  const md = Core.buildMonthlyMarkdown(report);
+  assert.match(md, /# 本月回顾（2026 年 12 月）/);
+  assert.match(md, /- 12\.21 · C \/ D/);
+  assert.match(md, /> 12\.21：x/);
+  const empty = Core.buildMonthlyReport({}, '2026-12-28');
+  assert.equal(empty.entries.length, 0);
+  assert.equal(empty.daysInMonth, 31);
+});

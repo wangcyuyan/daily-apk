@@ -21,7 +21,7 @@
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '4.3.0';
+  const APP_VERSION = '4.4.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -29,6 +29,7 @@
   let toastTimer = null;
   let searchTimer = null;
   let weeklyReview = null;
+  let monthlyReport = null;
   let speechBusy = false;
 
   const state = {
@@ -1155,6 +1156,68 @@
     });
   }
 
+  function renderMonthly() {
+    const panel = $('#monthlyPanel');
+    if (!panel) return;
+    const report = Core.buildMonthlyReport({
+      archive: state.archive,
+      readDates: readDatesArray(),
+      favorites: state.favorites,
+      notes: state.notes,
+      today: Core.todayISO(),
+    });
+    monthlyReport = report;
+    panel.replaceChildren();
+    const head = node('div', 'panel-head');
+    head.appendChild(node('h2', null, '本月回顾'));
+    const tools = node('div', 'panel-tools');
+    tools.appendChild(node('span', 'panel-count', `${report.month} · ${report.daysInMonth} 天`));
+    tools.appendChild(makeButton('link-btn', '复制', { 'data-action': 'copy-monthly', 'aria-label': '复制本月回顾 Markdown' }));
+    head.appendChild(tools);
+    panel.appendChild(head);
+
+    const progress = node('div', 'week-progress');
+    const bar = node('i');
+    bar.style.width = `${Math.round((report.readDays / report.daysInMonth) * 100)}%`;
+    progress.appendChild(bar);
+    panel.appendChild(progress);
+
+    const summary = node('p', 'weekly-summary');
+    summary.textContent = report.readDays
+      ? `本月已读 ${report.readDays} / ${report.daysInMonth} 天，读完 ${report.readEntries} / ${report.entries.length} 期，最长连续 ${report.longestStreak} 天，约 ${report.minutes} 分钟。`
+      : '本月还没有打卡。从今天开始，给这个月留下第一页。';
+    panel.appendChild(summary);
+
+    if (report.topTags.length) {
+      const chips = node('div', 'archive-tags');
+      report.topTags.forEach(({ tag, count }) => chips.appendChild(node('span', 'mini-tag', `${tag} ×${count}`)));
+      panel.appendChild(chips);
+    }
+
+    if (report.entries.length) {
+      const list = node('div', 'weekly-list');
+      const readSet = new Set(report.readDates);
+      report.entries.forEach((entry) => {
+        const row = makeButton('weekly-row', '', { 'data-open-reader': entry.date, 'aria-label': `打开 ${entry.date} 内容` });
+        row.appendChild(node('span', 'dot psych', ''));
+        row.appendChild(node('span', 'weekly-row-date', Core.shortDate(entry.date)));
+        const titles = node('span', 'weekly-row-titles');
+        titles.appendChild(node('strong', null, entry.psychology.title));
+        titles.appendChild(node('small', null, entry.mao.title));
+        row.appendChild(titles);
+        row.appendChild(node('span', 'weekly-row-mark', readSet.has(entry.date) ? '✓' : '›'));
+        list.appendChild(row);
+      });
+      panel.appendChild(list);
+    } else {
+      panel.appendChild(node('p', 'muted small', '本月还没有归档内容。'));
+    }
+
+    const extra = node('p', 'muted small');
+    extra.textContent = `本月收藏 ${report.favoritesCount} 条 · 笔记 ${report.notesCount} 篇`;
+    panel.appendChild(extra);
+  }
+
   function renderMine() {
     renderStats();
     renderHeatmap();
@@ -1167,6 +1230,7 @@
     }));
     renderGoal();
     renderBadges();
+    renderMonthly();
     renderFavorites();
     renderNotes();
     const offline = $('#offlineInfo');
@@ -1877,6 +1941,12 @@
         if (!weeklyReview) return;
         const ok = await copyText(Core.buildWeeklyMarkdown(weeklyReview));
         toast(ok ? '本周回顾已复制（Markdown）' : '复制失败');
+        return;
+      }
+      if (action === 'copy-monthly') {
+        if (!monthlyReport) return;
+        const ok = await copyText(Core.buildMonthlyMarkdown(monthlyReport));
+        toast(ok ? '本月回顾已复制（Markdown）' : '复制失败');
         return;
       }
       if (target.dataset.removeFavorite) {

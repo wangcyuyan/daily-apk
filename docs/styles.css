@@ -1020,3 +1020,7 @@ i.heat-cell.today { outline: 2px solid color-mix(in srgb, var(--accent) 55%, tra
 .badge-progress { height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
 .badge-progress i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
 .badge-num { font-size: 0.68rem; color: var(--muted); margin-top: 0.2rem; }
+
+/* v4.4.0 月度报告 */
+.monthly-panel .weekly-list { margin-top: 0.5rem; }
+.monthly-panel .weekly-summary { margin-bottom: 0.35rem; }
