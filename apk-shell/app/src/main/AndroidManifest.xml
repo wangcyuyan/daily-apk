@@ -4,6 +4,15 @@
 
     <!-- 关键权限：WebView 需要联网拉取远程页面 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 应用内自更新：允许调起系统安装器安装下载好的 APK（Android 8.0+ 还需用户在系统设置里允许） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"
@@ -20,5 +29,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name=".UpdateFileProvider"
+            android:authorities="com.example.dailyapp.updatefile"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

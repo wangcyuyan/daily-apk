@@ -152,6 +152,8 @@ python generator/validate_data.py docs/data.json --archive docs/archive.json
 
 也可以直接用 Android Studio 打开 `apk-shell/`，将 `app/src/main/java/.../MainActivity.java` 里的 `REMOTE_URL` 改成自己的 Pages 地址，再执行 **Build → Build APK(s)**。
 
+APK 内置**应用内自更新**：启动时会检查 GitHub Release 最新版本，发现新版后下载 APK 并调起系统安装（Android 8.0+ 首次需允许“安装未知应用”）。
+
 > 如果只是日常使用，直接访问 Pages 并“添加到主屏幕”即可获得几乎相同的体验，无需安装 APK。
 
 ## 数据文件

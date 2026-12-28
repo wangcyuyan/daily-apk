@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [6.1.0] - 2026-12-28
+
+### 新增
+
+- **APK 应用内自更新**：打开 App 时检查 GitHub Release 最新版本，发现新版后弹窗提示，下载 APK 到本地并调起系统安装器（Android 8.0+ 首次需允许“安装未知应用”）。
+- 新增 `UpdateFileProvider`，通过 content:// 安全提供安装包；版本比较支持 `v` 前缀与预发布后缀。
+
+### 调整
+
+- APK 壳版本号 6.0.0（versionCode 6）→ 6.1.0（versionCode 7）。
+
 ## [6.0.0] - 2026-12-28
 
 ### 新增
