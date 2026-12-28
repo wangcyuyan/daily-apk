@@ -567,3 +567,15 @@ test('formatMMSS formats remaining seconds', () => {
   assert.equal(Core.formatMMSS(-5), '00:00');
   assert.equal(Core.formatMMSS('abc'), '00:00');
 });
+
+test('addFocusRecord accumulates seconds and ignores bad input', () => {
+  let focus = Core.addFocusRecord({}, '2026-12-28', 120);
+  assert.equal(focus['2026-12-28'], 120);
+  focus = Core.addFocusRecord(focus, '2026-12-28', 60.4);
+  assert.equal(focus['2026-12-28'], 180);
+  assert.deepEqual(Core.addFocusRecord(focus, 'bad', 60), focus);
+  assert.deepEqual(Core.addFocusRecord(focus, '2026-12-29', 0), focus);
+  const many = {};
+  for (let i = 0; i < 200; i += 1) many[`2026-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`] = 60;
+  assert.ok(Object.keys(Core.addFocusRecord(many, '2026-12-30', 30)).length <= 180);
+});

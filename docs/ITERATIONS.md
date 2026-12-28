@@ -136,6 +136,7 @@
 | v5.6.0 | 月份筛选 | 往期页月份 chips 过滤，与关键词/标签/状态/排序组合，路由同步 `month` 参数 |
 | v5.7.0 | 每日提醒 | `reminderDue`；我的页设置每日提醒时间，Notification 当天到点只提醒一次 |
 | v5.8.0 | 专注计时 | `formatMMSS`；阅读弹层「专注 3 分钟」倒计时，结束/关闭自动停止 |
+| v5.9.0 | 专注记录 | `addFocusRecord`；专注秒数按日累计，「我的」统计显示今日专注分钟 |
 
 ```bash
 python -m pytest -q                       # 18 passed

@@ -21,12 +21,13 @@
     readerPos: 'dfh:readerPos',
     reminder: 'dfh:reminder',
     reminderLast: 'dfh:reminderLast',
+    focus: 'dfh:focus',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '5.8.0';
+  const APP_VERSION = '5.9.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -72,6 +73,8 @@
     noteTimer: null,
     focusUntil: 0,
     focusTimer: null,
+    focusStart: 0,
+    focus: {},
   };
 
   // ---------- 存储 ----------
@@ -109,6 +112,8 @@
     const reminderTime = reminder && typeof reminder === 'object' && /^\d{2}:\d{2}$/.test(String(reminder.time || '')) ? reminder.time : '08:00';
     state.reminder = { enabled: !!(reminder && reminder.enabled), time: reminderTime };
     state.reminderLast = String(storageGet(KEYS.reminderLast, '') || '');
+    const focus = storageGet(KEYS.focus, {});
+    state.focus = focus && typeof focus === 'object' && !Array.isArray(focus) ? focus : {};
 
     const savedTheme = storageGet(KEYS.theme, null);
     state.theme = ['auto', 'light', 'dark'].includes(savedTheme) ? savedTheme : 'auto';
@@ -1095,9 +1100,22 @@
     if (state.focusTimer) { clearInterval(state.focusTimer); state.focusTimer = null; }
   }
 
-  function stopFocus(silent) {
+  function recordFocus(seconds) {
+    const secs = Math.max(0, Math.round(Number(seconds) || 0));
+    if (secs < 5) return;
+    state.focus = Core.addFocusRecord(state.focus, Core.todayISO(), secs);
+    storageSet(KEYS.focus, state.focus);
+    if (state.tab === 'mine') renderStats();
+  }
+
+  function stopFocus(silent, completed) {
     const running = state.focusUntil > 0;
+    if (running) {
+      const elapsed = completed ? Math.round(FOCUS_MS / 1000) : Math.round((Date.now() - state.focusStart) / 1000);
+      recordFocus(elapsed);
+    }
     state.focusUntil = 0;
+    state.focusStart = 0;
     stopFocusTimer();
     renderFocusButton();
     if (!silent && running) toast('已结束专注');
@@ -1105,14 +1123,14 @@
 
   function startFocus() {
     state.focusUntil = Date.now() + FOCUS_MS;
+    state.focusStart = Date.now();
     stopFocusTimer();
     state.focusTimer = setInterval(() => {
       const remaining = Math.ceil((state.focusUntil - Date.now()) / 1000);
       if (!state.readerDate || remaining <= 0) {
-        state.focusUntil = 0;
-        stopFocusTimer();
-        renderFocusButton();
-        if (state.readerDate) toast('专注完成，今天读得更扎实了');
+        const finished = remaining <= 0;
+        stopFocus(true, finished);
+        if (finished && state.readerDate) toast('专注完成，今天读得更扎实了');
         return;
       }
       renderFocusButton();
@@ -1144,6 +1162,7 @@
       { label: '收藏卡片', value: Object.keys(state.favorites).length, unit: '条' },
       { label: '笔记', value: notesCount, unit: '篇' },
       { label: '阅读时长', value: minutes, unit: '分钟' },
+      { label: '今日专注', value: Math.round((state.focus[today] || 0) / 60), unit: '分钟' },
     ];
     grid.replaceChildren();
     stats.forEach((item) => {

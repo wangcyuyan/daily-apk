@@ -14,6 +14,17 @@
     return `${pad2(Math.floor(n / 60))}:${pad2(n % 60)}`;
   }
 
+  function addFocusRecord(records, date, seconds) {
+    const src = records && typeof records === 'object' && !Array.isArray(records) ? records : {};
+    const add = Math.max(0, Math.round(Number(seconds) || 0));
+    const next = Object.assign({}, src);
+    if (!validDate(date) || add <= 0) return next;
+    next[date] = Math.max(0, Math.round(Number(src[date]) || 0)) + add;
+    const keys = Object.keys(next).sort();
+    if (keys.length > 180) keys.slice(0, keys.length - 180).forEach((k) => delete next[k]);
+    return next;
+  }
+
   function isoDate(d) {
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   }
@@ -875,6 +886,6 @@
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
-    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS,
+    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue, formatMMSS, addFocusRecord,
   };
 });
