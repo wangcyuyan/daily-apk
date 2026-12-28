@@ -39,7 +39,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '11.3.0';
+  const APP_VERSION = '11.4.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -2727,7 +2727,8 @@
   // ---------- 随机一篇 ----------
   function openRandomEntry() {
     const current = state.data && state.tab === 'today' ? state.data.date : null;
-    const entry = Core.pickRandomEntry(state.archive, current);
+    const unread = state.archive.filter((e) => !state.read.has(e.date));
+    const entry = Core.pickRandomEntry(unread.length ? unread : state.archive, current);
     if (!entry) { toast('还没有可读的往期内容'); return; }
     openReader(entry.date);
   }
