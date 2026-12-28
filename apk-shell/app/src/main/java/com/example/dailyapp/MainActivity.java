@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -11,6 +12,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.KeyEvent;
+import android.view.View;
+import android.webkit.JsResult;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -56,6 +61,8 @@ public class MainActivity extends Activity {
     private boolean updateDialogShowing = false;
     private volatile boolean downloading = false;
     private boolean pendingInstall = false;
+    private ValueCallback<Uri[]> filePathCallback = null;
+    private static final int REQ_FILE_CHOOSER = 41;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,11 +78,90 @@ public class MainActivity extends Activity {
         // 关键：禁用 WebView 缓存，保证每次拿到的是当天内容，不读旧副本
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
+        // 布局：按页面 viewport meta 渲染并适配手机宽度，避免 WebView 按宽视口/桌面宽度排版
+        ws.setUseWideViewPort(true);
+        ws.setLoadWithOverviewMode(true);
+        // 页面自带字号设置，这里锁定 WebView 文本缩放，避免系统大字体把版式撑乱
+        ws.setTextZoom(100);
+        // 手势留给页面（阅读器左右滑动），禁用 WebView 自带缩放与缩放按钮
+        ws.setSupportZoom(false);
+        ws.setBuiltInZoomControls(false);
+        ws.setDisplayZoomControls(false);
+
+        // 加载时先铺上与当前深浅色一致的底色，避免白屏一闪
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        webView.setBackgroundColor(night ? 0xFF14181B : 0xFFF4EFE4);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
         // 在 WebView 内部打开页面，而不是跳到系统浏览器
         webView.setWebViewClient(new WebViewClient());
+        // 让页面里的 confirm/alert 和备份导入的「选择文件」在 WebView 里可用
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, final JsResult result) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton(android.R.string.ok, (d, w) -> result.confirm())
+                        .setOnCancelListener(d -> result.confirm())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, final JsResult result) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setMessage(message)
+                        .setPositiveButton(android.R.string.ok, (d, w) -> result.confirm())
+                        .setNegativeButton(android.R.string.cancel, (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                try {
+                    startActivityForResult(Intent.createChooser(intent, "选择文件"), REQ_FILE_CHOOSER);
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
 
         loadLatest();
         maybeCheckForUpdate();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE_CHOOSER) {
+            if (filePathCallback == null) return;
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getData() != null) {
+                    result = new Uri[] { data.getData() };
+                } else if (data.getClipData() != null) {
+                    int count = data.getClipData().getItemCount();
+                    result = new Uri[count];
+                    for (int i = 0; i < count; i++) {
+                        result[i] = data.getClipData().getItemAt(i).getUri();
+                    }
+                }
+            }
+            filePathCallback.onReceiveValue(result);
+            filePathCallback = null;
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     /**

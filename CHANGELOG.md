@@ -2,6 +2,18 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [15.5.0] - 2026-12-28
+
+### 修复
+
+- **今日页骨架屏（APK 无法显示内容）**：修复 `renderToday` 里 `readDates is not defined` 的引用错误（v8.6.0 引入），今日卡片恢复正常渲染。
+- **点击任意按钮误弹「字体：宋体」**：字体家族选择器误匹配到了 `<html>`，改为只匹配切换按钮。
+- **大字号下「我的」页横向溢出**：周回顾行补 `min-width: 0`，特大字号 + 窄屏不再把页面撑宽。
+- **APK WebView 布局适配**：启用 `useWideViewPort` / `loadWithOverviewMode`、锁定 `textZoom=100` 并禁用 WebView 自带缩放；设置与深浅色一致的加载底色、禁用过度滚动；补 `windowSoftInputMode=adjustResize` 与 `configChanges`，键盘弹出/旋转不再重建页面。
+- **APK 内页面对话框与文件选择可用**：新增 WebChromeClient，`confirm`/`alert` 用原生对话框响应，备份导入的 `<input type=file>` 可调起系统文件选择器。
+- 今日页日期与摘要改用不换行空格，避免「今日」「待读 N 期」孤字换行。
+- 前端版本 15.4.0 → 15.5.0；Service Worker 版本 v104 → v105；APK versionCode 8 → 9、versionName 15.5.0。
+
 ## [15.4.0] - 2026-12-28
 
 ### 里程碑

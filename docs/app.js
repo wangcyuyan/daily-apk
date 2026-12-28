@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '15.4.0';
+  const APP_VERSION = '15.5.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -266,7 +266,7 @@
   function applyFontFamily() {
     const family = state.fontFamily === 'sans' ? 'sans' : 'serif';
     document.documentElement.dataset.fontFamily = family;
-    $$('[data-font-family]').forEach((btn) => {
+    $$('button[data-font-family]').forEach((btn) => {
       const active = btn.dataset.fontFamily === family;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -681,10 +681,10 @@
       return;
     }
 
-    $('#todayDate').textContent = `${Core.longDate(data.date)} · 今日`;
+    $('#todayDate').textContent = `${Core.longDate(data.date)} ·\u00a0今日`;
     $('#todaySub').textContent = `${Core.sourceLabel(data.source)}。读一点，想一下，用一次。`;
-    const unread = Core.countUnread(state.archive, readDates);
-    $('#todayMeta').textContent = `本周已读 ${progress.daysRead}/7 · 最长连续 ${progress.longest} 天 · 预计 ${Core.readingMinutes(data)} 分钟${unread ? ` · 待读 ${unread} 期` : ''}`;
+    const unread = Core.countUnread(state.archive, readDatesArray());
+    $('#todayMeta').textContent = `本周已读\u00a0${progress.daysRead}/7 · 最长连续\u00a0${progress.longest}\u00a0天 · 预计\u00a0${Core.readingMinutes(data)}\u00a0分钟${unread ? ` · 待读\u00a0${unread}\u00a0期` : ''}`;
     const heroGoal = $('#todayGoalBar');
     if (heroGoal) {
       const goalInfo = Core.weekGoalProgress(readDatesArray(), today, state.goal);
@@ -3128,7 +3128,7 @@
     $$('[data-font-delta]').forEach((btn) => btn.addEventListener('click', () => changeFont(Number(btn.dataset.fontDelta))));
     $$('[data-skin-pick]').forEach((btn) => btn.addEventListener('click', () => pickSkin(btn.dataset.skinPick)));
     $$('[data-line-height]').forEach((btn) => btn.addEventListener('click', () => pickLineHeight(btn.dataset.lineHeight)));
-    $$('[data-font-family]').forEach((btn) => btn.addEventListener('click', () => pickFontFamily(btn.dataset.fontFamily)));
+    $$('button[data-font-family]').forEach((btn) => btn.addEventListener('click', () => pickFontFamily(btn.dataset.fontFamily)));
     $$('[data-speech-rate]').forEach((btn) => btn.addEventListener('click', () => pickSpeechRate(btn.dataset.speechRate)));
     const closeReaderBtn = $('#closeReaderBtn');
     if (closeReaderBtn) closeReaderBtn.addEventListener('click', closeReader);
