@@ -30,7 +30,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '8.2.0';
+  const APP_VERSION = '8.3.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -68,6 +68,7 @@
     goal: 3,
     searchHistory: [],
     readerPositions: {},
+    readerNavBase: '',
     reminder: { enabled: false, time: '08:00' },
     reminderLast: '',
     theme: 'light',
@@ -1079,7 +1080,8 @@
     const neighbor = Core.entryNeighbors(state.archive, state.readerDate);
     if (prevBtn) prevBtn.disabled = !neighbor.prev;
     if (nextBtn) nextBtn.disabled = !neighbor.next;
-    if (pos) pos.textContent = `${neighbor.index} / ${neighbor.total}`;
+    state.readerNavBase = `${neighbor.index} / ${neighbor.total}`;
+    if (pos) pos.textContent = state.readerNavBase;
   }
 
   function setReaderProgress(ratio) {
@@ -1088,6 +1090,8 @@
     const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
     bar.style.width = `${pct}%`;
     bar.parentElement.setAttribute('aria-label', `阅读进度 ${pct}%`);
+    const pos = $('#readerPos');
+    if (pos && state.readerNavBase) pos.textContent = `${state.readerNavBase} · ${pct}%`;
   }
 
   function hideReader() {
