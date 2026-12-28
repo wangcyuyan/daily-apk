@@ -1002,13 +1002,11 @@
     const total = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
     for (let i = 0; i < total; i += 1) {
       const dayNum = i - startWeekday + 1;
-      if (dayNum < 1 || dayNum > daysInMonth) {
-        cells.push({ date: '', day: '', inMonth: false, isToday: false, isRead: false, isFuture: false });
-        continue;
-      }
-      const date = `${y}-${pad2(m + 1)}-${pad2(dayNum)}`;
+      const d = new Date(Date.UTC(y, m, dayNum));
+      const date = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+      const inMonth = dayNum >= 1 && dayNum <= daysInMonth;
       cells.push({
-        date, day: dayNum, inMonth: true,
+        date, day: inMonth ? dayNum : '', inMonth,
         isToday: date === day, isRead: readSet.has(date), isFuture: date > day,
       });
     }
