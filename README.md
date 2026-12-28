@@ -105,7 +105,7 @@ python -m pip install pytest
 python -m pytest -q
 
 # 前端纯逻辑（无浏览器依赖）
-node --test tests/frontend/
+node --test tests/frontend/core.test.mjs
 
 # 语法与数据检查
 node --check docs/core.js && node --check docs/app.js && node --check docs/sw.js

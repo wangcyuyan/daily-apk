@@ -137,8 +137,8 @@
 | v5.7.0 | 每日提醒 | `reminderDue`；我的页设置每日提醒时间，Notification 当天到点只提醒一次 |
 
 ```bash
-python -m pytest -q                       # 11 passed
-node --test tests/frontend/core.test.mjs  # 21 passed
+python -m pytest -q                       # 18 passed
+node --test tests/frontend/core.test.mjs  # 34 passed
 python generator/validate_data.py docs/data.json --archive docs/archive.json
 node --check docs/core.js docs/app.js docs/sw.js
 ```
