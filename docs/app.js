@@ -35,7 +35,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '10.4.0';
+  const APP_VERSION = '10.5.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -1732,6 +1732,9 @@
       row.appendChild(node('blockquote', 'excerpt-text', item.text));
       const meta = node('div', 'excerpt-meta');
       meta.appendChild(node('span', 'excerpt-from', item.from || '未注明出处'));
+      if (item.date) {
+        meta.appendChild(makeButton('mini-btn', `原文 · ${Core.shortDate(item.date)}`, { 'data-open-reader': item.date }));
+      }
       const actions = node('div', 'excerpt-actions');
       actions.appendChild(makeButton('mini-btn', '复制', { 'data-copy-excerpt': index }));
       actions.appendChild(makeButton('mini-btn', '存图', { 'data-share-excerpt': index }));
