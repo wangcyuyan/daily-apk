@@ -2,6 +2,19 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [3.1.1] - 2026-12-28
+
+### 新增
+
+- `generator/ensure_daily.py`：每日内容兜底编排——补齐最近 7 天缺口、保证 `data.json` 指向目标日期、live 生成失败自动回退精选库、线上 `data.json` 发布轮询校验（`--check` / `--verify-live` / `--github-output`）。
+- 每日更新工作流改为每小时第 5、35 分钟各检查一次；缺失或最近 7 天有缺口才执行；生成后轮询线上发布结果，日期对齐且校验通过才算成功。
+- 新增 `tests/test_ensure_daily.py`（缺口补齐、回退、对齐、轮询、CLI/输出），Python 测试共 18 项。
+
+### 修复
+
+- 修复 `node --test tests/frontend/` 在新版 Node（Windows/Node 24）下把目录当模块导致测试失败的问题，CI 与每日工作流改为显式测试文件 `tests/frontend/core.test.mjs`。
+- 修复仅比对 `data.json` 日期导致“归档有缺口/内容损坏也算已完成”的漏洞。
+
 ## [3.1.0] - 2026-12-28
 
 第 101 次迭代版本：把"能用的阅读页"升级为"想每天打开的阅读产品"。

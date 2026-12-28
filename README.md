@@ -124,13 +124,16 @@ python generator/validate_data.py docs/data.json --archive docs/archive.json
 
 `.github/workflows/update-daily.yml` 已配置：
 
-- **定时**：每小时第 5 分钟自动检查（`cron: "5 * * * *"`）；若 `docs/data.json` 的日期还不是北京时间的“今天”，就生成并提交当天内容，已存在则跳过。每天 00:05 之后几分钟内即可看到新内容；漏跑或延迟也会在下一小时自动补上。
+- **定时**：每小时第 5、35 分钟各检查一次（`cron: "5,35 * * * *"`）；当天的 `docs/data.json` 缺失/不一致，或最近 7 天归档有缺口时才执行，当天内容齐备时十几秒内跳过。两次执行互为兜底。
+- **缺口补齐**：`generator/ensure_daily.py` 自动生成最近 7 天内缺失的日期（补往期用精选库，确定且不依赖外部服务）；今天的内容按所选模式生成，live 失败自动回退精选库，不会空档。
+- **记录对齐**：补完后强制让 `docs/data.json` 等于归档中目标日期的内容；最后重新校验 `data.json` 与 `archive.json`，不通过就以非零退出、不提交。
 - **手动**：Actions → **Update daily content** → Run workflow，可选择：
   - `mode=auto`：有 `LLM_API_KEY` 就实时生成，没有则自动回退；
   - `mode=curated`：只用内置精选库；
   - `date`：可选补跑指定日期 `YYYY-MM-DD`。
 - **实时刷新**：页面打开时每 5 分钟、以及切回前台/网络恢复时自动拉取最新的 `data.json` 和 `archive.json`，内容有变化才重绘；正在输入笔记时不打断。
-- **测试前置**：每次生成前先跑 `pytest`，生成后再跑数据校验；校验失败不会覆盖线上旧数据。
+- **测试前置**：每次生成前先跑 `pytest` 与前端核心测试，生成后再跑数据校验；校验失败不会覆盖线上旧数据。
+- **发布验证**：推送后轮询线上 `https://<用户名>.github.io/<仓库名>/data.json`（最长 420 秒），日期等于目标日期且通过校验才判定工作流成功。
 - **推送兜底**：提交前先 `fetch` + `rebase`，内容文件冲突时以本次生成结果为准；`push` 失败自动重试 3 次。
 - **日期保护**：手动补跑会校验日期格式（`YYYY-MM-DD`）。
 - **权限**：工作流自带 `contents: write`，使用仓库默认 `GITHUB_TOKEN` 提交，无需额外配置 PAT。

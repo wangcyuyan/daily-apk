@@ -25,6 +25,7 @@ pytest-cache-files-*/
 .tmp/
 artifacts/
 tests/_work/
+docs/.backfill-data.json
 
 # ===== 编辑器 / 系统 =====
 .idea/
