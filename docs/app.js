@@ -36,7 +36,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '10.7.0';
+  const APP_VERSION = '10.8.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -2633,6 +2633,13 @@
     });
   }
 
+  // ---------- 回到顶部（v10.8.0） ----------
+  function updateToTopBtn() {
+    const btn = $('#toTopBtn');
+    if (!btn) return;
+    btn.hidden = Boolean(state.readerDate) || window.scrollY < 600;
+  }
+
   // ---------- 事件绑定 ----------
   function bindEvents() {
     $$('.tab').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
@@ -3168,6 +3175,10 @@
     window.setInterval(() => {
       if (!document.hidden) refreshContent();
     }, REFRESH_INTERVAL_MS);
+    const toTopBtn = $('#toTopBtn');
+    if (toTopBtn) toTopBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    window.addEventListener('scroll', updateToTopBtn, { passive: true });
+    updateToTopBtn();
   }
 
   // ---------- 启动 ----------

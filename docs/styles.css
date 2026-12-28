@@ -1247,3 +1247,23 @@ html[data-theme="dark"][data-skin="indigo"] {
   background: var(--accent);
 }
 .year-month-label { font-size: 0.68rem; color: var(--muted); }
+
+/* v10.8.0 回到顶部 */
+.to-top {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--tab-h, 3.6rem) + 1.9rem + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1.05rem;
+  line-height: 1;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+.to-top:hover { border-color: var(--accent); color: var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
