@@ -34,7 +34,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '9.6.0';
+  const APP_VERSION = '9.7.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -533,6 +533,11 @@
     const shareBtn = makeButton('tool-btn', '▣ 生成分享图', { 'data-share-kind': kind, 'data-date': entry.date, 'aria-label': `生成${label}分享卡片` });
     const excerptBtn = makeButton('tool-btn', '✂ 存摘录', { 'data-save-excerpt-kind': kind, 'data-date': entry.date, 'aria-label': `把${label}原文存入摘录本` });
     tools.append(favBtn, copyBtn, shareBtn, excerptBtn);
+    if (typeof navigator.share === 'function') {
+      tools.append(makeButton('tool-btn', '↗ 分享', {
+        'data-share-text-kind': kind, 'data-date': entry.date, 'aria-label': `系统分享${label}`,
+      }));
+    }
     if (canSpeak()) {
       tools.append(makeButton('tool-btn', '🔊 朗读', {
         'data-speak-kind': kind, 'data-date': entry.date,
@@ -2085,6 +2090,24 @@
     ctx.closePath();
   }
 
+  async function systemShare(entry, kind) {
+    if (!entry || !entry[kind]) return;
+    const card = entry[kind];
+    const text = Core.buildShareText(entry, kind, shareUrlFor(entry.date));
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: card.title || '每日一思', text });
+        toast('已调起系统分享');
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        toast('分享失败：' + (e.message || '浏览器不支持'));
+      }
+      return;
+    }
+    const ok = await copyText(text);
+    toast(ok ? '当前浏览器不支持系统分享，已复制文字' : '分享失败，请手动复制');
+  }
+
   async function shareCard(entry, kind) {
     try {
       const card = entry[kind];
@@ -2684,6 +2707,11 @@
       if (target.dataset.shareKind) {
         const entry = getEntry(target.dataset.date);
         if (entry) await shareCard(entry, target.dataset.shareKind);
+        return;
+      }
+      if (target.dataset.shareTextKind) {
+        const entry = getEntry(target.dataset.date);
+        if (entry) await systemShare(entry, target.dataset.shareTextKind);
         return;
       }
       if (target.dataset.openReader) {
