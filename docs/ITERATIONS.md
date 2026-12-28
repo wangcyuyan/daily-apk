@@ -118,6 +118,12 @@
 
 ## 验证方式
 
+## 五、v4.x 大版本迭代表
+
+| 版本 | 主题 | 交付 |
+| --- | --- | --- |
+| v4.0.0 | 间隔复习 | `initialReview` / `rateReview` / `buildReviewQueue` / `reviewDueCount`；今日页复习面板与三档反馈按钮 |
+
 ```bash
 python -m pytest -q                       # 11 passed
 node --test tests/frontend/core.test.mjs  # 21 passed

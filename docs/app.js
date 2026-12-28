@@ -15,11 +15,12 @@
     theme: 'dfh:theme',
     font: 'dfh:font',
     welcome: 'dfh:welcome',
+    review: 'dfh:review',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '3.1.0';
+  const APP_VERSION = '4.0.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -47,6 +48,7 @@
     read: new Set(),
     favorites: {},
     notes: {},
+    review: {},
     theme: 'light',
     font: 1,
     installPrompt: null,
@@ -77,6 +79,8 @@
     state.favorites = favorites && typeof favorites === 'object' && !Array.isArray(favorites) ? favorites : {};
     const notes = storageGet(KEYS.notes, {});
     state.notes = notes && typeof notes === 'object' && !Array.isArray(notes) ? notes : {};
+    const review = storageGet(KEYS.review, {});
+    state.review = review && typeof review === 'object' && !Array.isArray(review) ? review : {};
 
     const savedTheme = storageGet(KEYS.theme, null);
     state.theme = savedTheme === 'dark' || savedTheme === 'light'
@@ -90,6 +94,7 @@
     storageSet(KEYS.read, Array.from(state.read).sort());
     storageSet(KEYS.favorites, state.favorites);
     storageSet(KEYS.notes, state.notes);
+    storageSet(KEYS.review, state.review);
   }
 
   function readDatesArray() { return Array.from(state.read).sort(); }
@@ -99,6 +104,7 @@
       read: readDatesArray(),
       favorites: JSON.parse(JSON.stringify(state.favorites)),
       notes: JSON.parse(JSON.stringify(state.notes)),
+      review: JSON.parse(JSON.stringify(state.review)),
     };
   }
 
@@ -106,6 +112,7 @@
     state.read = new Set(snap.read || []);
     state.favorites = snap.favorites || {};
     state.notes = snap.notes || {};
+    state.review = snap.review || {};
     saveUserData();
   }
 
@@ -441,6 +448,8 @@
       banner.hidden = true;
       actionsEl.hidden = true;
       noteCard.hidden = true;
+      const reviewPanel = $('#reviewPanel');
+      if (reviewPanel) reviewPanel.hidden = true;
       $('#todayDate').textContent = '每日一思';
       $('#streakNum').textContent = '0';
       $('#todaySub').textContent = '每天两条，读一点，想一下，用一次。';
@@ -482,6 +491,46 @@
       textarea.value = nextValue;
     }
     $('#noteStatus').textContent = note && note.text ? `已保存 ${formatTime(note.updatedAt)}` : '仅保存在本机';
+    renderReview();
+  }
+
+  function renderReview() {
+    const panel = $('#reviewPanel');
+    const list = $('#reviewList');
+    const count = $('#reviewCount');
+    if (!panel || !list) return;
+    const today = Core.todayISO();
+    const totalDue = Core.reviewDueCount(state.review, today);
+    const due = Core.buildReviewQueue(state.archive, state.review, today, 3);
+    const scheduled = Object.keys(state.review).length;
+    panel.hidden = false;
+    if (count) count.textContent = `待复习 ${totalDue} · 已排期 ${scheduled}`;
+    list.replaceChildren();
+    if (!totalDue) {
+      list.appendChild(node('p', 'review-empty', scheduled
+        ? '今天的复习已完成。明天再来，或者先读一篇新的。'
+        : '读完一篇并打卡后，会自动排进 1 天后的第一次复习。'));
+      return;
+    }
+    due.forEach(({ date, entry }) => {
+      const item = node('div', 'review-item');
+      const info = node('button', 'review-open');
+      info.type = 'button';
+      info.dataset.openReader = date;
+      info.appendChild(node('span', 'review-date', Core.shortDate(date)));
+      info.appendChild(node('span', 'review-title', `${entry.psychology.title} / ${entry.mao.title}`));
+      item.appendChild(info);
+      const actions = node('div', 'review-actions');
+      [['again', '忘了'], ['good', '记得'], ['easy', '很熟']].forEach(([rating, label]) => {
+        actions.appendChild(makeButton('review-rate', label, {
+          'data-review-rate': rating,
+          'data-review-date': date,
+          'aria-label': `${label}：${entry.psychology.title}`,
+        }));
+      });
+      item.appendChild(actions);
+      list.appendChild(item);
+    });
   }
 
   function updateTodayReadButton() {
@@ -550,8 +599,13 @@
   function toggleRead(date) {
     if (!date) return;
     const wasRead = state.read.has(date);
-    if (wasRead) state.read.delete(date);
-    else state.read.add(date);
+    if (wasRead) {
+      state.read.delete(date);
+      delete state.review[date];
+    } else {
+      state.read.add(date);
+      if (!state.review[date]) state.review[date] = Core.initialReview(date, Core.todayISO());
+    }
     saveUserData();
     afterUserDataChange();
     toast(wasRead
@@ -1617,6 +1671,17 @@
         : null;
       if (!target) return;
 
+      if (target.dataset.reviewRate) {
+        const date = target.dataset.reviewDate;
+        const record = state.review[date];
+        if (!record) return;
+        const next = Core.rateReview(record, target.dataset.reviewRate, Core.todayISO());
+        state.review[date] = next;
+        storageSet(KEYS.review, state.review);
+        renderReview();
+        toast(`下次复习：${Core.longDate(next.due)}`);
+        return;
+      }
       if (target.dataset.favKey) {
         toggleFavorite(target.dataset.date, target.dataset.favKind, target.dataset.favTitle);
         return;

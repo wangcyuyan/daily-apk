@@ -333,3 +333,36 @@ test('buildShareText appends an optional URL line', () => {
   const without = Core.buildShareText(entry('2026-12-21'), 'mao');
   assert.doesNotMatch(without, /阅读本期/);
 });
+
+test('spaced review schedules and advances', () => {
+  const first = Core.initialReview('2026-12-21', '2026-12-21');
+  assert.deepEqual(first, { date: '2026-12-21', step: 0, due: '2026-12-22', reviews: 0 });
+  const again = Core.rateReview({ date: '2026-12-21', step: 3, due: '2026-12-22', reviews: 2 }, 'again', '2026-12-22');
+  assert.equal(again.step, 0);
+  assert.equal(again.due, '2026-12-23');
+  assert.equal(again.reviews, 3);
+  const good = Core.rateReview(first, 'good', '2026-12-22');
+  assert.equal(good.step, 1);
+  assert.equal(good.due, '2026-12-25');
+  const easy = Core.rateReview(first, 'easy', '2026-12-22');
+  assert.equal(easy.step, 2);
+  assert.equal(easy.due, '2026-12-29');
+  assert.equal(Core.rateReview(null, 'good', '2026-12-22').step, 1);
+});
+
+test('review queue filters by due date and orders oldest first', () => {
+  const entries = [entry('2026-12-20'), entry('2026-12-21'), entry('2026-12-22')];
+  const review = {
+    '2026-12-20': { date: '2026-12-20', step: 0, due: '2026-12-22', reviews: 0 },
+    '2026-12-21': { date: '2026-12-21', step: 1, due: '2026-12-21', reviews: 1 },
+    '2026-12-22': { date: '2026-12-22', step: 0, due: '2026-12-25', reviews: 0 },
+    '2026-12-23': { date: '2026-12-23', step: 0, due: '2026-12-20', reviews: 0 },
+  };
+  const queue = Core.buildReviewQueue(entries, review, '2026-12-22');
+  assert.equal(queue.length, 2);
+  assert.equal(queue[0].date, '2026-12-21');
+  assert.equal(queue[1].date, '2026-12-20');
+  assert.equal(Core.buildReviewQueue(entries, review, '2026-12-22', 1).length, 1);
+  assert.equal(Core.reviewDueCount(review, '2026-12-22'), 3);
+  assert.equal(Core.reviewDueCount(null, '2026-12-22'), 0);
+});

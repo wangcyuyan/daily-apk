@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [4.0.0] - 2026-12-28
+
+### 新增
+
+- **间隔复习**：打卡后自动排期（1 / 3 / 7 / 16 / 35 / 70 天阶梯），今日页新增复习面板，可按「忘了 / 记得 / 很熟」调整下次复习日期；取消打卡会同时移出复习计划。
+- 核心新增 `initialReview`、`rateReview`、`buildReviewQueue`、`reviewDueCount` 与对应单元测试。
+
+### 调整
+
+- 版本号 3.1.0 → 4.0.0；Service Worker 缓存名 v4 → v5。
+
 ## [3.1.1] - 2026-12-28
 
 ### 新增

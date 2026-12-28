@@ -539,6 +539,61 @@
     return lines.join('\n').trim() + '\n';
   }
 
+  // ---------- 间隔复习（v4.0.0） ----------
+  const REVIEW_INTERVAL_DAYS = [1, 3, 7, 16, 35, 70];
+
+  function initialReview(date, today) {
+    const base = validDate(today) ? today : date;
+    return { date, step: 0, due: addDays(base, 1), reviews: 0 };
+  }
+
+  function rateReview(record, rating, today) {
+    const base = record && typeof record === 'object' && record.date
+      ? record
+      : { date: '', step: 0, due: '', reviews: 0 };
+    const now = validDate(today) ? today : todayISO();
+    const current = Math.max(0, Math.min(REVIEW_INTERVAL_DAYS.length - 1, Number(base.step) || 0));
+    let next;
+    if (rating === 'again') next = 0;
+    else if (rating === 'easy') next = Math.min(current + 2, REVIEW_INTERVAL_DAYS.length - 1);
+    else next = Math.min(current + 1, REVIEW_INTERVAL_DAYS.length - 1);
+    return {
+      ...base,
+      date: base.date || '',
+      step: next,
+      due: addDays(now, REVIEW_INTERVAL_DAYS[next]),
+      reviews: (Number(base.reviews) || 0) + 1,
+      lastRating: rating === 'again' || rating === 'easy' ? rating : 'good',
+      lastReviewed: now,
+    };
+  }
+
+  function buildReviewQueue(entries, reviewState, today, limit) {
+    const list = Array.isArray(entries) ? entries : [];
+    const byDate = new Map();
+    list.forEach((entry) => { if (entry && validDate(entry.date)) byDate.set(entry.date, entry); });
+    const now = validDate(today) ? today : todayISO();
+    const queue = [];
+    Object.keys(reviewState || {}).forEach((date) => {
+      const rec = reviewState[date];
+      const entry = byDate.get(date);
+      if (!rec || !entry || !validDate(rec.due)) return;
+      if (rec.due <= now) queue.push({ date, record: rec, entry });
+    });
+    queue.sort((a, b) => a.record.due.localeCompare(b.record.due) || a.date.localeCompare(b.date));
+    return typeof limit === 'number' && limit > 0 ? queue.slice(0, limit) : queue;
+  }
+
+  function reviewDueCount(reviewState, today) {
+    const now = validDate(today) ? today : todayISO();
+    let count = 0;
+    Object.keys(reviewState || {}).forEach((date) => {
+      const rec = reviewState[date];
+      if (rec && validDate(rec.due) && rec.due <= now) count += 1;
+    });
+    return count;
+  }
+
   return {
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
@@ -546,6 +601,6 @@
     buildWeeklyReview, calcLongestStreak, entryNeighbors, escapeRegExp, filterEntries,
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
-    weekProgress,
+    weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount,
   };
 });
