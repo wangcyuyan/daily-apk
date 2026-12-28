@@ -35,7 +35,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '9.8.0';
+  const APP_VERSION = '9.9.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -1922,7 +1922,7 @@
   function exportBackup() {
     const payload = {
       app: 'daily-apk',
-      schema_version: 7,
+      schema_version: 8,
       version: APP_VERSION,
       exported_at: new Date().toISOString(),
       readDates: readDatesArray().sort(),
@@ -1934,6 +1934,7 @@
       focus: state.focus,
       reminder: state.reminder,
       excerpts: state.excerpts,
+      done: state.done,
       settings: { theme: state.theme, font: state.font, skin: state.skin, fontFamily: state.fontFamily },
     };
     try {
@@ -1982,6 +1983,7 @@
         focus: state.focus,
         reminder: state.reminder,
         excerpts: state.excerpts,
+        done: state.done,
       };
       const merged = Core.mergeUserData(current, parsed.data);
       state.read = new Set(merged.data.readDates);
@@ -2007,6 +2009,10 @@
         state.excerpts = merged.data.excerpts;
         storageSet(KEYS.excerpts, state.excerpts);
       }
+      if (merged.data.done) {
+        state.done = merged.data.done;
+        storageSet(KEYS.done, state.done);
+      }
       if (merged.data.settings) {
         const settings = merged.data.settings;
         if (settings.theme) { state.theme = settings.theme; storageSet(KEYS.theme, state.theme); applyTheme(); }
@@ -2031,7 +2037,8 @@
       if (merged.added.focus) parts.push(`${merged.added.focus} 天专注记录`);
       if (merged.updated.focus) parts.push(`更新 ${merged.updated.focus} 天专注记录`);
       if (merged.added.excerpts) parts.push(`${merged.added.excerpts} 条摘录`);
-      const skipped = parsed.skipped.reads + parsed.skipped.favs + parsed.skipped.notes + (parsed.skipped.review || 0) + (parsed.skipped.focus || 0) + (parsed.skipped.excerpts || 0);
+      if (merged.added.done) parts.push(`${merged.added.done} 天「今日一用」完成记录`);
+      const skipped = parsed.skipped.reads + parsed.skipped.favs + parsed.skipped.notes + (parsed.skipped.review || 0) + (parsed.skipped.focus || 0) + (parsed.skipped.excerpts || 0) + (parsed.skipped.done || 0);
       toast(`导入完成：${parts.length ? parts.join('、') : '没有新内容'}${skipped ? `（忽略 ${skipped} 条无效数据）` : ''}`);
     } catch (e) {
       toast('导入失败：' + (e.message || '文件格式不正确'));

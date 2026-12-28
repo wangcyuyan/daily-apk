@@ -297,7 +297,7 @@ test('normalizeBackup validates payload and reports skips', () => {
   assert.deepEqual(res.data.readDates, ['2026-12-21']);
   assert.deepEqual(Object.keys(res.data.favorites), ['2026-12-21:mao']);
   assert.deepEqual(Object.keys(res.data.notes), ['2026-12-21']);
-  assert.deepEqual(res.skipped, { reads: 1, favs: 1, notes: 1, review: 0, focus: 0, excerpts: 0 });
+  assert.deepEqual(res.skipped, { reads: 1, favs: 1, notes: 1, review: 0, focus: 0, excerpts: 0, done: 0 });
 });
 
 test('mergeUserData unions reads and keeps the newest note/favorite', () => {
@@ -323,7 +323,7 @@ test('mergeUserData unions reads and keeps the newest note/favorite', () => {
   assert.equal(Object.keys(merged.data.favorites).length, 2);
   assert.equal(merged.data.notes['2026-12-20'].text, '新笔记');
   assert.equal(Object.keys(merged.data.notes).length, 2);
-  assert.deepEqual(merged.added, { reads: 1, favs: 1, notes: 1, review: 0, focus: 0, excerpts: 0 });
+  assert.deepEqual(merged.added, { reads: 1, favs: 1, notes: 1, review: 0, focus: 0, excerpts: 0, done: 0 });
   assert.deepEqual(merged.updated, { notes: 1, review: 0, focus: 0 });
 });
 
@@ -794,6 +794,19 @@ test('totalFocusSeconds sums valid focus records only (v8.5.0)', () => {
   assert.equal(Core.totalFocusSeconds({ '2026-12-28': 180, '2026-12-27': 90, bad: 50, '2026-12-26': 0, '2026-12-25': '60' }), 330);
   assert.equal(Core.totalFocusSeconds({}), 0);
   assert.equal(Core.totalFocusSeconds(null), 0);
+});
+
+test('normalizeBackup and mergeUserData carry done marks (v9.9.0)', () => {
+  const parsed = Core.normalizeBackup({
+    app: 'daily-apk', schema_version: 8,
+    done: { '2026-12-28': true, '2026-12-27': false, bad: true },
+  });
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.data.done, { '2026-12-28': true });
+  assert.equal(parsed.skipped.done, 2);
+  const merged = Core.mergeUserData({ done: { '2026-12-27': true } }, { done: { '2026-12-28': true, '2026-12-27': true } });
+  assert.deepEqual(merged.data.done, { '2026-12-27': true, '2026-12-28': true });
+  assert.equal(merged.added.done, 1);
 });
 
 test('weekGoalReached checks weekly goal target (v9.6.0)', () => {

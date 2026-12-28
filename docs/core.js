@@ -515,7 +515,7 @@
   function normalizeBackup(payload) {
     if (!payload || typeof payload !== 'object') return { ok: false, error: '备份文件不是有效的 JSON 对象' };
     if (payload.app !== 'daily-apk') return { ok: false, error: '不是每日一思的备份文件' };
-    const skipped = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0, excerpts: 0 };
+    const skipped = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0, excerpts: 0, done: 0 };
     const readDates = [];
     const favorites = {};
     const notes = {};
@@ -567,7 +567,13 @@
       else skipped.excerpts += 1;
     });
     const excerpts = normalizeExcerpts(excerptInput);
-    const data = { readDates, favorites, notes, review, searchHistory, focus, excerpts };
+    const done = {};
+    const rawDone = payload.done && typeof payload.done === 'object' && !Array.isArray(payload.done) ? payload.done : {};
+    Object.entries(rawDone).forEach(([date, flag]) => {
+      if (validDate(date) && flag) done[date] = true;
+      else skipped.done += 1;
+    });
+    const data = { readDates, favorites, notes, review, searchHistory, focus, excerpts, done };
     const settings = {};
     const rawSettings = payload.settings && typeof payload.settings === 'object' && !Array.isArray(payload.settings) ? payload.settings : null;
     if (rawSettings) {
@@ -591,7 +597,7 @@
     const notes = Object.assign({}, cur.notes || {});
     const review = Object.assign({}, cur.review || {});
     const focus = Object.assign({}, cur.focus || {});
-    const added = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0, excerpts: 0 };
+    const added = { reads: 0, favs: 0, notes: 0, review: 0, focus: 0, excerpts: 0, done: 0 };
     const updated = { notes: 0, review: 0, focus: 0 };
     (Array.isArray(inc.readDates) ? inc.readDates : []).forEach((date) => {
       if (validDate(date) && !readSet.has(date)) { readSet.add(date); added.reads += 1; }
@@ -627,6 +633,11 @@
         focus[date] = n;
       }
     });
+    const done = Object.assign({}, cur.done || {});
+    Object.entries(inc.done || {}).forEach(([date, flag]) => {
+      if (!validDate(date) || !flag) return;
+      if (!done[date]) { done[date] = true; added.done += 1; }
+    });
     const focusKeys = Object.keys(focus).sort();
     if (focusKeys.length > 180) focusKeys.slice(0, focusKeys.length - 180).forEach((k) => delete focus[k]);
     const incGoal = Number(inc.goal);
@@ -643,7 +654,7 @@
     const curExcerptKeys = new Set(curExcerpts.map((e) => e.text.toLowerCase()));
     const excerpts = normalizeExcerpts([...curExcerpts, ...incExcerpts]);
     incExcerpts.forEach((e) => { if (!curExcerptKeys.has(e.text.toLowerCase())) added.excerpts += 1; });
-    const data = { readDates: Array.from(readSet).sort(), favorites, notes, review, searchHistory, focus, excerpts };
+    const data = { readDates: Array.from(readSet).sort(), favorites, notes, review, searchHistory, focus, excerpts, done };
     const curSettings = cur.settings && typeof cur.settings === 'object' && !Array.isArray(cur.settings) ? cur.settings : {};
     const incSettings = inc.settings && typeof inc.settings === 'object' && !Array.isArray(inc.settings) ? inc.settings : {};
     const settings = Object.assign({}, curSettings, incSettings);
