@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '13.7.0';
+  const APP_VERSION = '13.8.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -897,7 +897,7 @@
 
   function syncSpeakButtons(date, kind) {
     $$('[data-speak-kind]').forEach((btn) => {
-      const active = speechBusy && btn.dataset.date === date && btn.dataset.speakKind === kind;
+      const active = speechBusy && btn.dataset.date === date && (kind === 'all' || btn.dataset.speakKind === kind);
       btn.classList.toggle('is-speaking', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       btn.textContent = active ? '⏹ 停止朗读' : '🔊 朗读';
@@ -3179,6 +3179,11 @@
         }
         if (e.key === '+' || e.key === '=') { e.preventDefault(); changeFont(1); return; }
         if (e.key === '-' || e.key === '_') { e.preventDefault(); changeFont(-1); return; }
+        if (!isEditing() && (e.key === 's' || e.key === 'S')) {
+          e.preventDefault();
+          speakEntry(state.readerDate, 'all');
+          return;
+        }
         return;
       }
       if (isEditing()) return;

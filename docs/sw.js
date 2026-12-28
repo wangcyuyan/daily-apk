@@ -1,6 +1,6 @@
 // 每日一思 · Service Worker v4
 // 静态壳：缓存优先 + 后台刷新；data.json / archive.json：网络优先（带超时）、离线回退缓存
-const CACHE = 'daily-apk-v87';
+const CACHE = 'daily-apk-v88';
 const DATA_TIMEOUT_MS = 4000;
 const PRECACHE = [
   './',
