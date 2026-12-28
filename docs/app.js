@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '14.3.0';
+  const APP_VERSION = '14.4.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -1222,7 +1222,7 @@
     const date = state.readerDate;
     const note = date ? state.notes[date] : null;
     ta.value = note ? note.text : '';
-    if (status) status.textContent = note ? `已保存 ${formatDateTime(note.updatedAt)}` : '仅保存在本机';
+    if (status) status.textContent = note ? `已保存 ${formatDateTime(note.updatedAt)} · ${Core.countTextChars(note.text)} 字` : '仅保存在本机';
   }
 
   function handleReaderNoteInput(value) {
