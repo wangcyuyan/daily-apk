@@ -19,12 +19,14 @@
     goal: 'dfh:goal',
     history: 'dfh:searchHistory',
     readerPos: 'dfh:readerPos',
+    reminder: 'dfh:reminder',
+    reminderLast: 'dfh:reminderLast',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '5.6.0';
+  const APP_VERSION = '5.7.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -61,6 +63,8 @@
     goal: 3,
     searchHistory: [],
     readerPositions: {},
+    reminder: { enabled: false, time: '08:00' },
+    reminderLast: '',
     theme: 'light',
     font: 1,
     installPrompt: null,
@@ -98,6 +102,10 @@
     state.searchHistory = Core.addSearchHistory(storageGet(KEYS.history, []), '', 8);
     const positions = storageGet(KEYS.readerPos, {});
     state.readerPositions = positions && typeof positions === 'object' && !Array.isArray(positions) ? positions : {};
+    const reminder = storageGet(KEYS.reminder, null);
+    const reminderTime = reminder && typeof reminder === 'object' && /^\d{2}:\d{2}$/.test(String(reminder.time || '')) ? reminder.time : '08:00';
+    state.reminder = { enabled: !!(reminder && reminder.enabled), time: reminderTime };
+    state.reminderLast = String(storageGet(KEYS.reminderLast, '') || '');
 
     const savedTheme = storageGet(KEYS.theme, null);
     state.theme = ['auto', 'light', 'dark'].includes(savedTheme) ? savedTheme : 'auto';
@@ -1322,6 +1330,7 @@
     renderFavorites();
     renderNotes();
     updateMineSearchUi();
+    renderReminder();
     const offline = $('#offlineInfo');
     if (offline) {
       offline.textContent = state.archive.length
@@ -1339,6 +1348,68 @@
         ? `匹配 ${Core.filterFavorites(state.favorites, state.mineQuery).length} 条收藏 · ${Core.filterNotes(state.notes, state.mineQuery).length} 篇笔记`
         : '';
     }
+  }
+
+  // ---------- 每日提醒（v5.7.0） ----------
+  function nowHHMM() {
+    const d = new Date();
+    return `${Core.pad2(d.getHours())}:${Core.pad2(d.getMinutes())}`;
+  }
+
+  function renderReminder() {
+    const btn = $('#reminderToggle');
+    const input = $('#reminderTime');
+    if (!btn || !input) return;
+    if (document.activeElement !== input) input.value = state.reminder.time;
+    input.disabled = !state.reminder.enabled;
+    const supported = typeof window.Notification === 'function';
+    btn.textContent = !supported ? '当前浏览器不支持' : (state.reminder.enabled ? '关闭提醒' : '开启提醒');
+    btn.disabled = !supported;
+    btn.setAttribute('aria-pressed', state.reminder.enabled ? 'true' : 'false');
+  }
+
+  async function toggleReminder() {
+    if (typeof window.Notification !== 'function') {
+      toast('当前浏览器不支持系统通知');
+      return;
+    }
+    if (state.reminder.enabled) {
+      state.reminder = { enabled: false, time: state.reminder.time };
+      storageSet(KEYS.reminder, state.reminder);
+      renderReminder();
+      toast('已关闭每日提醒');
+      return;
+    }
+    let permission = Notification.permission;
+    if (permission !== 'granted') {
+      try { permission = await Notification.requestPermission(); } catch (e) { permission = 'denied'; }
+    }
+    if (permission !== 'granted') {
+      toast('未获得通知权限，请在浏览器设置中允许通知');
+      renderReminder();
+      return;
+    }
+    state.reminder = { enabled: true, time: state.reminder.time };
+    storageSet(KEYS.reminder, state.reminder);
+    renderReminder();
+    toast(`已开启每日提醒（${state.reminder.time}）`);
+    maybeNotifyDaily();
+  }
+
+  function maybeNotifyDaily() {
+    const today = Core.todayISO();
+    if (!Core.reminderDue(state.reminder, state.reminderLast, today, nowHHMM())) return;
+    if (typeof window.Notification !== 'function' || Notification.permission !== 'granted') return;
+    state.reminderLast = today;
+    storageSet(KEYS.reminderLast, today);
+    try {
+      const n = new Notification('每日一思', {
+        body: '今天的两页已在等你，花三分钟读一读吧。',
+        icon: './icon-192.png',
+        tag: 'daily-reminder',
+      });
+      n.onclick = () => { try { window.focus(); n.close(); } catch (e) { /* ignore */ } };
+    } catch (e) { /* ignore */ }
   }
 
   function renderAll() {
@@ -1920,6 +1991,20 @@
       refreshBtn.textContent = '立即检查更新';
       toast(ok ? '已是最新内容' : '检查失败，请稍后再试');
     });
+    const reminderToggle = $('#reminderToggle');
+    if (reminderToggle) reminderToggle.addEventListener('click', toggleReminder);
+    const reminderTime = $('#reminderTime');
+    if (reminderTime) reminderTime.addEventListener('change', () => {
+      const value = String(reminderTime.value || '');
+      if (!/^\d{2}:\d{2}$/.test(value)) {
+        reminderTime.value = state.reminder.time;
+        toast('时间格式应为 HH:MM');
+        return;
+      }
+      state.reminder = { enabled: state.reminder.enabled, time: value };
+      storageSet(KEYS.reminder, state.reminder);
+      toast(`提醒时间已设为 ${value}`);
+    });
     const exportBtn = $('#exportBtn');
     if (exportBtn) exportBtn.addEventListener('click', exportBackup);
     const exportMdBtn = $('#exportMdBtn');
@@ -2219,6 +2304,8 @@
       state.pendingReaderDate = null;
       openReader(date, { pushRoute: false, keepReturn: false });
     }
+    maybeNotifyDaily();
+    window.setInterval(maybeNotifyDaily, 60 * 1000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

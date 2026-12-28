@@ -1029,3 +1029,17 @@ i.heat-cell.today { outline: 2px solid color-mix(in srgb, var(--accent) 55%, tra
 .search-history { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.45rem 0 0.1rem; }
 .history-label { font-size: 0.72rem; color: var(--muted); }
 .history-chip { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v5.7.0 每日提醒 */
+.reminder-controls { display: inline-flex; align-items: center; gap: 0.4rem; }
+.reminder-time {
+  height: 2.1rem;
+  padding: 0 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+}
+.reminder-time:disabled { opacity: 0.55; }

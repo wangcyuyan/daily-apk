@@ -548,3 +548,13 @@ test('availableMonths lists months newest first with counts', () => {
   assert.deepEqual(months, [{ month: '2026-12', count: 2 }, { month: '2026-11', count: 1 }]);
   assert.deepEqual(Core.availableMonths([]), []);
 });
+
+test('reminderDue fires once per day after the chosen time', () => {
+  const cfg = { enabled: true, time: '08:00' };
+  assert.equal(Core.reminderDue(cfg, '', '2026-12-28', '07:59'), false);
+  assert.equal(Core.reminderDue(cfg, '', '2026-12-28', '08:00'), true);
+  assert.equal(Core.reminderDue(cfg, '2026-12-28', '2026-12-28', '09:00'), false);
+  assert.equal(Core.reminderDue({ enabled: false, time: '08:00' }, '', '2026-12-28', '09:00'), false);
+  assert.equal(Core.reminderDue({ enabled: true, time: 'bad' }, '', '2026-12-28', '08:00'), true);
+  assert.equal(Core.reminderDue(null, '', '2026-12-28', '09:00'), false);
+});

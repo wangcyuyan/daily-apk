@@ -853,6 +853,14 @@
     return lines.join('\n').trim() + '\n';
   }
 
+  // ---------- 每日提醒（v5.7.0） ----------
+  function reminderDue(config, lastDate, today, hhmm) {
+    if (!config || !config.enabled) return false;
+    const time = /^\d{2}:\d{2}$/.test(String(config.time || '')) ? config.time : '08:00';
+    if (!today || lastDate === today) return false;
+    return String(hhmm || '') >= time;
+  }
+
   return {
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
@@ -862,6 +870,6 @@
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
     weekGoalProgress, buildAchievements, buildMonthlyReport, buildMonthlyMarkdown, addSearchHistory, monthReadStats,
-    filterFavorites, filterNotes, clampRatio, availableMonths,
+    filterFavorites, filterNotes, clampRatio, availableMonths, reminderDue,
   };
 });
