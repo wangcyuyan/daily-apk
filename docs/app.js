@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '14.6.0';
+  const APP_VERSION = '14.7.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -104,6 +104,7 @@
     excerpts: [],
     excerptSpotlightSeed: 0,
     excerptEditIndex: null,
+    excerptSort: 'new',
     todayExcerptItem: null,
     calendarMonth: '',
   };
@@ -1903,7 +1904,14 @@
     const list = $('#excerptsList');
     const count = $('#excerptsCount');
     if (!list || !count) return;
-    const items = state.mineQuery ? Core.filterExcerpts(state.excerpts, state.mineQuery) : state.excerpts;
+    const filteredExcerpts = state.mineQuery ? Core.filterExcerpts(state.excerpts, state.mineQuery) : state.excerpts;
+    const items = filteredExcerpts.slice().sort((a, b) => {
+      const ta = String((a && (a.ts || a.date)) || '');
+      const tb = String((b && (b.ts || b.date)) || '');
+      return state.excerptSort === 'old' ? ta.localeCompare(tb) : tb.localeCompare(ta);
+    });
+    const excerptSortBtn = $('#excerptSortBtn');
+    if (excerptSortBtn) excerptSortBtn.textContent = state.excerptSort === 'old' ? '最早在前 ↑' : '最新在前 ↓';
     count.textContent = state.mineQuery ? `匹配 ${items.length} / ${state.excerpts.length} 条` : `${state.excerpts.length} 条`;
     list.replaceChildren();
     if (!state.excerpts.length) {
@@ -3010,6 +3018,11 @@
     });
     const excerptAddBtn = $('#excerptAddBtn');
     if (excerptAddBtn) excerptAddBtn.addEventListener('click', addExcerptFromForm);
+    const excerptSortBtn = $('#excerptSortBtn');
+    if (excerptSortBtn) excerptSortBtn.addEventListener('click', () => {
+      state.excerptSort = state.excerptSort === 'old' ? 'new' : 'old';
+      renderExcerpts();
+    });
     const excerptText = $('#excerptText');
     if (excerptText) excerptText.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addExcerptFromForm(); }
