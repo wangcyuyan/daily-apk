@@ -30,7 +30,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '7.7.0';
+  const APP_VERSION = '7.8.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -498,7 +498,8 @@
     });
     const copyBtn = makeButton('tool-btn', '⧉ 复制文字', { 'data-copy-kind': kind, 'data-date': entry.date, 'aria-label': `复制${label}文字` });
     const shareBtn = makeButton('tool-btn', '▣ 生成分享图', { 'data-share-kind': kind, 'data-date': entry.date, 'aria-label': `生成${label}分享卡片` });
-    tools.append(favBtn, copyBtn, shareBtn);
+    const excerptBtn = makeButton('tool-btn', '✂ 存摘录', { 'data-save-excerpt-kind': kind, 'data-date': entry.date, 'aria-label': `把${label}原文存入摘录本` });
+    tools.append(favBtn, copyBtn, shareBtn, excerptBtn);
     if (canSpeak()) {
       tools.append(makeButton('tool-btn', '🔊 朗读', {
         'data-speak-kind': kind, 'data-date': entry.date,
@@ -2450,6 +2451,21 @@
       }
       if (target.dataset.favKey) {
         toggleFavorite(target.dataset.date, target.dataset.favKind, target.dataset.favTitle);
+        return;
+      }
+      if (target.dataset.saveExcerptKind) {
+        const entry = getEntry(target.dataset.date);
+        const kind = target.dataset.saveExcerptKind;
+        const card = entry && entry[kind];
+        if (!card) return;
+        const text = kind === 'psychology' ? card.content : card.excerpt;
+        const result = Core.addExcerpt(state.excerpts, text, `${card.title} · ${card.source || '每日一思'}`, new Date().toISOString());
+        if (!result.ok) { toast(result.error); return; }
+        state.excerpts = result.excerpts;
+        storageSet(KEYS.excerpts, state.excerpts);
+        renderExcerpts();
+        updateMineSearchUi();
+        toast('已存入摘录本');
         return;
       }
       if (target.dataset.copyKind) {
