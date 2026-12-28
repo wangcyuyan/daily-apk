@@ -379,3 +379,18 @@ test('speechText includes both cards or one card', () => {
   assert.doesNotMatch(one, /心理哲学：心流/);
   assert.equal(Core.speechText(null), '');
 });
+
+test('weekGoalProgress tracks weekly reading target', () => {
+  const gp = Core.weekGoalProgress(['2026-12-21', '2026-12-22', '2026-12-16'], '2026-12-23', 3);
+  assert.equal(gp.target, 3);
+  assert.equal(gp.read, 2);
+  assert.equal(gp.remaining, 1);
+  assert.equal(gp.met, false);
+  assert.ok(Math.abs(gp.ratio - 2 / 3) < 0.01);
+  assert.equal(gp.daysLeft, 5);
+  const met = Core.weekGoalProgress(['2026-12-21', '2026-12-22', '2026-12-23'], '2026-12-23', 1);
+  assert.equal(met.met, true);
+  assert.equal(met.ratio, 1);
+  const clamp = Core.weekGoalProgress([], '2026-12-23', 99);
+  assert.equal(clamp.target, 7);
+});

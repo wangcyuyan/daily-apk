@@ -1000,3 +1000,11 @@ i.heat-cell.today { outline: 2px solid color-mix(in srgb, var(--accent) 55%, tra
 .review-actions { display: flex; gap: 0.35rem; }
 .review-rate { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 0.22rem 0.6rem; font-size: 0.76rem; cursor: pointer; }
 .review-rate:hover { border-color: var(--accent); color: var(--accent-ink); }
+
+/* v4.2.0 每周目标 */
+.goal-targets { display: flex; gap: 0.35rem; }
+.goal-target { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 0.22rem 0.7rem; font-size: 0.78rem; cursor: pointer; }
+.goal-target.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.goal-progress { height: 10px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 0.7rem; }
+.goal-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--gold)); border-radius: inherit; transition: width 0.25s ease; }
+.goal-text { font-size: 0.85rem; color: var(--ink-2); margin: 0.55rem 0 0; }

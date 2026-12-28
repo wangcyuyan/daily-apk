@@ -2,6 +2,17 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 风格。
 
+## [4.2.0] - 2026-12-28
+
+### 新增
+
+- **每周阅读目标**：「我的」页新增目标面板，可选每周 3 / 5 / 7 天，实时显示本周已读天数、还差几天与进度条。
+- 核心新增 `weekGoalProgress(readDates, today, target)` 及其单元测试。
+
+### 调整
+
+- 版本号 4.1.0 → 4.2.0；Service Worker 缓存名 v6 → v7。
+
 ## [4.1.0] - 2026-12-28
 
 ### 新增

@@ -16,11 +16,12 @@
     font: 'dfh:font',
     welcome: 'dfh:welcome',
     review: 'dfh:review',
+    goal: 'dfh:goal',
   };
   const FONT_STEPS = [0.94, 1, 1.08, 1.16];
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '4.1.0';
+  const APP_VERSION = '4.2.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   let refreshBusy = false;
@@ -50,6 +51,7 @@
     favorites: {},
     notes: {},
     review: {},
+    goal: 3,
     theme: 'light',
     font: 1,
     installPrompt: null,
@@ -82,6 +84,8 @@
     state.notes = notes && typeof notes === 'object' && !Array.isArray(notes) ? notes : {};
     const review = storageGet(KEYS.review, {});
     state.review = review && typeof review === 'object' && !Array.isArray(review) ? review : {};
+    const goal = Number(storageGet(KEYS.goal, 3));
+    state.goal = Number.isFinite(goal) && goal >= 1 && goal <= 7 ? Math.round(goal) : 3;
 
     const savedTheme = storageGet(KEYS.theme, null);
     state.theme = savedTheme === 'dark' || savedTheme === 'light'
@@ -1161,6 +1165,7 @@
       favorites: state.favorites,
       notes: state.notes,
     }));
+    renderGoal();
     renderFavorites();
     renderNotes();
     const offline = $('#offlineInfo');
@@ -1175,6 +1180,24 @@
     renderToday();
     renderArchive();
     renderMine();
+  }
+
+  function renderGoal() {
+    const bar = $('#goalBar');
+    const text = $('#goalText');
+    const targets = $('#goalTargets');
+    if (!bar || !text || !targets) return;
+    const gp = Core.weekGoalProgress(readDatesArray(), Core.todayISO(), state.goal);
+    bar.style.width = `${Math.round(gp.ratio * 100)}%`;
+    text.textContent = gp.met
+      ? `本周已读 ${gp.read} / ${gp.target} 天，目标达成 🎉`
+      : `本周已读 ${gp.read} / ${gp.target} 天，还差 ${gp.remaining} 天 · 本周还剩 ${gp.daysLeft} 天（含今天）`;
+    targets.replaceChildren();
+    [3, 5, 7].forEach((n) => {
+      targets.appendChild(makeButton(`goal-target${gp.target === n ? ' active' : ''}`, `${n} 天`, {
+        'data-week-goal': n, 'aria-pressed': gp.target === n ? 'true' : 'false',
+      }));
+    });
   }
 
   // ---------- 备份 / 导入 / 清理 ----------
@@ -1755,6 +1778,15 @@
       }
       if (target.dataset.speakKind) {
         speakEntry(target.dataset.date, target.dataset.speakKind);
+        return;
+      }
+      if (target.dataset.weekGoal) {
+        const n = Math.round(Number(target.dataset.weekGoal));
+        if (!Number.isFinite(n)) return;
+        state.goal = Math.max(1, Math.min(7, n));
+        storageSet(KEYS.goal, state.goal);
+        renderGoal();
+        toast(`每周目标已设为 ${state.goal} 天`);
         return;
       }
       if (target.dataset.favKey) {

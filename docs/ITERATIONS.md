@@ -124,6 +124,7 @@
 | --- | --- | --- |
 | v4.0.0 | 间隔复习 | `initialReview` / `rateReview` / `buildReviewQueue` / `reviewDueCount`；今日页复习面板与三档反馈按钮 |
 | v4.1.0 | 语音朗读 | `speechText`；卡片「🔊 朗读」按钮，Web Speech 支持时可用，切换页面/阅读弹层自动停止 |
+| v4.2.0 | 每周目标 | `weekGoalProgress`；我的页目标面板（3/5/7 天）与进度条 |
 
 ```bash
 python -m pytest -q                       # 11 passed

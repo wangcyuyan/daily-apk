@@ -614,6 +614,25 @@
     return parts.filter(Boolean).join('\n');
   }
 
+  // ---------- 每周目标（v4.2.0） ----------
+  function weekGoalProgress(readDates, today, target) {
+    const t = Math.max(1, Math.min(7, Math.round(Number(target) || 3)));
+    const now = validDate(today) ? today : todayISO();
+    const wp = weekProgress(readDates, now);
+    const read = Math.max(0, Math.min(7, wp.daysRead || 0));
+    const week = weekDates(now);
+    const idx = week.indexOf(now);
+    const daysLeft = idx >= 0 ? 7 - idx : 7;
+    return {
+      target: t,
+      read,
+      remaining: Math.max(0, t - read),
+      ratio: Math.min(1, read / t),
+      met: read >= t,
+      daysLeft,
+    };
+  }
+
   return {
     KIND_LABEL, pad2, isoDate, todayISO, parseISO, addDays, weekdayCN, shortDate, longDate,
     validDate, normalizeCard, normalizeEntry, normalizeEntries, calcStreak, weekDates,
@@ -622,5 +641,6 @@
     getAllTags, highlightSegments, mergeUserData, normalizeBackup, parseQuery, parseRoute,
     pickRandomEntry, readingLabel, readingMinutes, searchEntries, sourceLabel, truncateText,
     weekProgress, initialReview, rateReview, buildReviewQueue, reviewDueCount, speechText,
+    weekGoalProgress,
   };
 });
