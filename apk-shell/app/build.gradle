@@ -10,8 +10,8 @@ android {
         applicationId "com.example.dailyapp"
         minSdk 24          // Android 7.0，覆盖绝大多数在网设备
         targetSdk 34
-        versionCode 7
-        versionName "6.1.0"
+        versionCode 8
+        versionName "15.4.0"
     }
 
     buildTypes {
