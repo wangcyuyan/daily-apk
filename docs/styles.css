@@ -1189,6 +1189,55 @@ html[data-theme="dark"][data-skin="indigo"] {
   --accent-soft: rgba(138, 155, 240, 0.16);
   --accent-ink: #b6c2ff;
 }
+/* v12.0.0 新增皮肤：胭脂 / 墨灰 */
+html[data-skin="rose"] {
+  --bg: #faf0f0;
+  --bg-deep: #f3e2e2;
+  --surface: #fffbfb;
+  --surface-2: #fdf4f4;
+  --surface-3: #f7e8e8;
+  --line: rgba(110, 30, 40, 0.12);
+  --line-strong: rgba(110, 30, 40, 0.22);
+  --accent: #b04a60;
+  --accent-strong: #8e3447;
+  --accent-soft: #f6dde2;
+  --accent-ink: #7e2c3d;
+}
+html[data-skin="slate"] {
+  --bg: #eef0f2;
+  --bg-deep: #e0e4e8;
+  --surface: #fbfcfd;
+  --surface-2: #f2f4f6;
+  --surface-3: #e6e9ed;
+  --line: rgba(30, 40, 50, 0.12);
+  --line-strong: rgba(30, 40, 50, 0.22);
+  --accent: #4a5a6b;
+  --accent-strong: #374654;
+  --accent-soft: #dfe4ea;
+  --accent-ink: #2f3d4b;
+}
+html[data-theme="dark"][data-skin="rose"] {
+  --bg: #191113;
+  --bg-deep: #110a0c;
+  --surface: #241819;
+  --surface-2: #2b1d1f;
+  --surface-3: #332327;
+  --accent: #e28095;
+  --accent-strong: #f3a3b4;
+  --accent-soft: rgba(226, 128, 149, 0.15);
+  --accent-ink: #f6b5c2;
+}
+html[data-theme="dark"][data-skin="slate"] {
+  --bg: #101316;
+  --bg-deep: #0a0d0f;
+  --surface: #181d21;
+  --surface-2: #1e2429;
+  --surface-3: #252c32;
+  --accent: #7f95a8;
+  --accent-strong: #a3b8ca;
+  --accent-soft: rgba(127, 149, 168, 0.16);
+  --accent-ink: #b3c7d8;
+}
 .skin-chips { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; }
 .skin-chip {
   border: 1px solid var(--line-strong);

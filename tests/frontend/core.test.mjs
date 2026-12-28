@@ -710,6 +710,8 @@ test('normalizeSkin accepts only known skins (v7.2.0)', () => {
   assert.equal(Core.normalizeSkin('amber'), 'amber');
   assert.equal(Core.normalizeSkin('indigo'), 'indigo');
   assert.equal(Core.normalizeSkin('paper'), 'paper');
+  assert.equal(Core.normalizeSkin('rose'), 'rose');
+  assert.equal(Core.normalizeSkin('slate'), 'slate');
   assert.equal(Core.normalizeSkin('neon'), 'paper');
   assert.equal(Core.normalizeSkin(null), 'paper');
   assert.equal(Core.normalizeSkin(undefined), 'paper');

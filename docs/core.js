@@ -1238,7 +1238,7 @@
   }
 
   // ---------- 配色皮肤（v7.2.0） ----------
-  const SKINS = ['paper', 'jade', 'amber', 'indigo'];
+  const SKINS = ['paper', 'jade', 'amber', 'indigo', 'rose', 'slate'];
 
   function normalizeSkin(value) {
     return SKINS.includes(value) ? value : 'paper';

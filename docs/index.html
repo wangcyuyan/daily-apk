@@ -30,7 +30,7 @@
         document.documentElement.style.setProperty('--text-scale', String(steps[Math.round(font)]));
         var savedSkin = localStorage.getItem('dfh:skin');
         try { savedSkin = JSON.parse(savedSkin || 'null'); } catch (e2) { savedSkin = null; }
-        var skins = ['paper', 'jade', 'amber', 'indigo'];
+        var skins = ['paper', 'jade', 'amber', 'indigo', 'rose', 'slate'];
         document.documentElement.dataset.skin = skins.indexOf(savedSkin) >= 0 ? savedSkin : 'paper';
         var savedFamily = localStorage.getItem('dfh:fontFamily');
         document.documentElement.dataset.fontFamily = savedFamily === 'sans' ? 'sans' : 'serif';
@@ -325,6 +325,8 @@
               <button type="button" class="skin-chip" data-skin-pick="jade" aria-pressed="false">青瓷</button>
               <button type="button" class="skin-chip" data-skin-pick="amber" aria-pressed="false">暖阳</button>
               <button type="button" class="skin-chip" data-skin-pick="indigo" aria-pressed="false">靛蓝</button>
+              <button type="button" class="skin-chip" data-skin-pick="rose" aria-pressed="false">胭脂</button>
+              <button type="button" class="skin-chip" data-skin-pick="slate" aria-pressed="false">墨灰</button>
             </div>
           </div>
           <div class="setting-row">
