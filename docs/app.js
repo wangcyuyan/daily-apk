@@ -26,6 +26,7 @@
     excerpts: 'dfh:excerpts',
     skin: 'dfh:skin',
     fontFamily: 'dfh:fontFamily',
+    lineHeight: 'dfh:lineHeight',
     lastRead: 'dfh:lastRead',
     milestones: 'dfh:milestones',
     goalCelebrated: 'dfh:goalCelebrated',
@@ -35,8 +36,9 @@
   const FONT_LABELS = ['小', '标准', '大', '特大'];
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
+  const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '10.8.0';
+  const APP_VERSION = '10.9.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -86,6 +88,7 @@
     font: 1,
     skin: 'paper',
     fontFamily: 'serif',
+    lineHeight: 1.85,
     installPrompt: null,
     noteTimer: null,
     focusUntil: 0,
@@ -152,6 +155,8 @@
     state.font = Number.isFinite(font) && font >= 0 && font <= 3 ? Math.round(font) : 1;
     state.skin = Core.normalizeSkin(storageGet(KEYS.skin, null));
     state.fontFamily = storageGet(KEYS.fontFamily, null) === 'sans' ? 'sans' : 'serif';
+    const lineHeight = Number(storageGet(KEYS.lineHeight, 1.85));
+    state.lineHeight = LINE_HEIGHTS.includes(lineHeight) ? lineHeight : 1.85;
   }
 
   function saveUserData() {
@@ -263,6 +268,24 @@
     storageSet(KEYS.fontFamily, state.fontFamily);
     applyFontFamily();
     toast(`字体：${state.fontFamily === 'sans' ? '黑体' : '宋体'}`);
+  }
+
+  function applyLineHeight() {
+    document.documentElement.style.setProperty('--reading-lh', String(state.lineHeight));
+    $$('[data-line-height]').forEach((btn) => {
+      const active = Math.abs(Number(btn.dataset.lineHeight) - state.lineHeight) < 0.001;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function pickLineHeight(value) {
+    const next = Number(value);
+    if (!LINE_HEIGHTS.includes(next)) return;
+    state.lineHeight = next;
+    storageSet(KEYS.lineHeight, next);
+    applyLineHeight();
+    toast(`行距：${next === 1.65 ? '紧凑' : next === 2.15 ? '宽松' : '标准'}`);
   }
 
   // ---------- 小工具 ----------
@@ -2771,6 +2794,7 @@
     if (clearBtn) clearBtn.addEventListener('click', clearLocalData);
     $$('[data-font-delta]').forEach((btn) => btn.addEventListener('click', () => changeFont(Number(btn.dataset.fontDelta))));
     $$('[data-skin-pick]').forEach((btn) => btn.addEventListener('click', () => pickSkin(btn.dataset.skinPick)));
+    $$('[data-line-height]').forEach((btn) => btn.addEventListener('click', () => pickLineHeight(btn.dataset.lineHeight)));
     $$('[data-font-family]').forEach((btn) => btn.addEventListener('click', () => pickFontFamily(btn.dataset.fontFamily)));
     const closeReaderBtn = $('#closeReaderBtn');
     if (closeReaderBtn) closeReaderBtn.addEventListener('click', closeReader);
@@ -3188,6 +3212,7 @@
     applyFont();
     applySkin();
     applyFontFamily();
+    applyLineHeight();
     const versionEl = $('#appVersion');
     if (versionEl) versionEl.textContent = `v${APP_VERSION}`;
     bindEvents();

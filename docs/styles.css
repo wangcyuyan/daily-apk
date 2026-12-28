@@ -1,6 +1,7 @@
 /* 每日一思 · 样式表（无第三方依赖） */
 :root {
   --text-scale: 1;
+  --reading-lh: 1.85;
   --bg: #f4efe4;
   --bg-deep: #ebe3d2;
   --surface: #fffdf8;
@@ -305,7 +306,7 @@ img { max-width: 100%; }
   border-left: 3px solid var(--accent);
   font-family: var(--serif);
   font-size: 1.02rem;
-  line-height: 1.85;
+  line-height: var(--reading-lh);
   color: var(--ink-2);
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -328,7 +329,7 @@ img { max-width: 100%; }
   margin-bottom: 0.3rem;
 }
 .mao .section-kicker { color: var(--mao-ink); }
-.plain-block p { margin: 0; font-size: 0.98rem; line-height: 1.85; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
+.plain-block p { margin: 0; font-size: 0.98rem; line-height: var(--reading-lh); color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
 
 .practice-grid { display: grid; grid-template-columns: 1fr; gap: 0.7rem; margin-bottom: 0.95rem; }
 .practice {
@@ -339,7 +340,7 @@ img { max-width: 100%; }
 .practice.action { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 18%, transparent); }
 .mao .practice.action { background: var(--mao-soft); border-color: color-mix(in srgb, var(--mao) 18%, transparent); }
 .practice.question { background: transparent; }
-.practice p { margin: 0; font-size: 0.93rem; line-height: 1.8; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
+.practice p { margin: 0; font-size: 0.93rem; line-height: calc(var(--reading-lh) - 0.05); color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; }
 
 .card-source {
   padding-top: 0.75rem;
@@ -1082,7 +1083,7 @@ i.heat-cell.today { outline: 2px solid color-mix(in srgb, var(--accent) 55%, tra
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: var(--surface-2);
 }
-.excerpt-text { margin: 0 0 0.35rem; font-family: var(--serif); font-size: 0.95rem; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+.excerpt-text { margin: 0 0 0.35rem; font-family: var(--serif); font-size: 0.95rem; line-height: calc(var(--reading-lh) - 0.15); white-space: pre-wrap; word-break: break-word; }
 .excerpt-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .excerpt-from { font-size: 0.74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .excerpt-actions { display: inline-flex; gap: 0.3rem; flex-shrink: 0; }
