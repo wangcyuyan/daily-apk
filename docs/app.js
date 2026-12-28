@@ -32,7 +32,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '8.8.0';
+  const APP_VERSION = '9.0.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -1875,7 +1875,7 @@
   function exportBackup() {
     const payload = {
       app: 'daily-apk',
-      schema_version: 6,
+      schema_version: 7,
       version: APP_VERSION,
       exported_at: new Date().toISOString(),
       readDates: readDatesArray().sort(),
@@ -1887,7 +1887,7 @@
       focus: state.focus,
       reminder: state.reminder,
       excerpts: state.excerpts,
-      settings: { theme: state.theme, font: state.font, skin: state.skin },
+      settings: { theme: state.theme, font: state.font, skin: state.skin, fontFamily: state.fontFamily },
     };
     try {
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -1965,6 +1965,11 @@
         if (settings.theme) { state.theme = settings.theme; storageSet(KEYS.theme, state.theme); applyTheme(); }
         if (settings.font != null) { state.font = settings.font; storageSet(KEYS.font, state.font); applyFont(); }
         if (settings.skin) { state.skin = settings.skin; storageSet(KEYS.skin, state.skin); applySkin(); }
+      if (settings.fontFamily === 'serif' || settings.fontFamily === 'sans') {
+        state.fontFamily = settings.fontFamily;
+        storageSet(KEYS.fontFamily, state.fontFamily);
+        applyFontFamily();
+      }
       }
       saveUserData();
       renderAll();

@@ -554,6 +554,7 @@
       const fontNum = Number(rawSettings.font);
       if (Number.isInteger(fontNum) && fontNum >= 0 && fontNum <= 3) settings.font = fontNum;
       if (SKINS.includes(rawSettings.skin)) settings.skin = rawSettings.skin;
+      if (rawSettings.fontFamily === 'serif' || rawSettings.fontFamily === 'sans') settings.fontFamily = rawSettings.fontFamily;
     }
     if (Object.keys(settings).length) data.settings = settings;
     if (goal != null) data.goal = goal;

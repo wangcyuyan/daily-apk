@@ -736,6 +736,18 @@ test('normalizeBackup and mergeUserData carry appearance settings (v7.4.0)', () 
   assert.deepEqual(merged.data.settings, { theme: 'dark', font: 1, skin: 'amber' });
 });
 
+test('normalizeBackup carries fontFamily setting (v9.0.0)', () => {
+  const parsed = Core.normalizeBackup({
+    app: 'daily-apk',
+    settings: { theme: 'light', font: 1, skin: 'jade', fontFamily: 'sans' },
+  });
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.data.settings, { theme: 'light', font: 1, skin: 'jade', fontFamily: 'sans' });
+  const bad = Core.normalizeBackup({ app: 'daily-apk', settings: { fontFamily: 'comic' } });
+  assert.equal(bad.ok, true);
+  assert.equal(bad.data.settings, undefined);
+});
+
 test('pickExcerpt picks stably by seed and ignores empty lists (v7.6.0)', () => {
   assert.equal(Core.pickExcerpt([], '2026-12-28'), null);
   assert.equal(Core.pickExcerpt(null, 'x'), null);
