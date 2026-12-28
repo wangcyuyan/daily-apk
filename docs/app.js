@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '12.0.0';
+  const APP_VERSION = '12.1.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -2803,7 +2803,33 @@
   }
 
   // ---------- 事件绑定 ----------
+  // ---------- 阅读器左右滑动（v12.1.0） ----------
+  let readerTouch = null;
+  function bindReaderSwipe() {
+    const modal = $('#readerModal');
+    if (!modal) return;
+    modal.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) { readerTouch = null; return; }
+      readerTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    modal.addEventListener('touchend', (e) => {
+      if (!readerTouch || !state.readerDate || e.changedTouches.length !== 1) { readerTouch = null; return; }
+      const dx = e.changedTouches[0].clientX - readerTouch.x;
+      const dy = e.changedTouches[0].clientY - readerTouch.y;
+      readerTouch = null;
+      if (Math.abs(dx) < 72 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      if (isEditing()) return;
+      const selection = window.getSelection ? String(window.getSelection()) : '';
+      if (selection.trim()) return;
+      const neighbor = Core.entryNeighbors(state.archive, state.readerDate);
+      const target = dx < 0 ? neighbor.next : neighbor.prev;
+      if (target) openReader(target.date, { pushRoute: false });
+      else toast(dx < 0 ? '已经是最后一篇了' : '已经是第一篇了');
+    }, { passive: true });
+  }
+
   function bindEvents() {
+    bindReaderSwipe();
     $$('.tab').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
     const brand = $('#brandLink');
     if (brand) brand.addEventListener('click', (e) => { e.preventDefault(); switchTab('today'); });
