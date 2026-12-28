@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '12.5.0';
+  const APP_VERSION = '12.6.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -623,7 +623,8 @@
     const recallBtn = makeButton('tool-btn', recallOn ? '👁 显示内容' : '👁 遮住回忆', {
       'data-recall-key': recallKey, 'aria-pressed': recallOn ? 'true' : 'false', 'aria-label': '遮住卡片内容，先自己回想一下',
     });
-    tools.append(favBtn, copyBtn, shareBtn, excerptBtn, recallBtn);
+    const linkBtn = makeButton('tool-btn', '🔗 复制链接', { 'data-copy-link': entry.date, 'aria-label': `复制${label}本期链接` });
+    tools.append(favBtn, copyBtn, linkBtn, shareBtn, excerptBtn, recallBtn);
     if (typeof navigator.share === 'function') {
       tools.append(makeButton('tool-btn', '↗ 分享', {
         'data-share-text-kind': kind, 'data-date': entry.date, 'aria-label': `系统分享${label}`,
@@ -3229,6 +3230,11 @@
         renderExcerpts();
         updateMineSearchUi();
         toast('已存入摘录本');
+        return;
+      }
+      if (target.dataset.copyLink) {
+        const ok = await copyText(shareUrlFor(target.dataset.copyLink));
+        toast(ok ? '本期链接已复制' : '复制失败');
         return;
       }
       if (target.dataset.copyKind) {
