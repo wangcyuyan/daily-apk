@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '12.2.0';
+  const APP_VERSION = '12.3.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -301,6 +301,28 @@
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+  }
+
+  function resetPrefs() {
+    state.theme = 'auto';
+    state.font = 1;
+    state.skin = 'paper';
+    state.fontFamily = 'serif';
+    state.lineHeight = 1.85;
+    state.speechRate = 1;
+    storageRemove(KEYS.theme);
+    storageRemove(KEYS.font);
+    storageRemove(KEYS.skin);
+    storageRemove(KEYS.fontFamily);
+    storageRemove(KEYS.lineHeight);
+    storageRemove(KEYS.speechRate);
+    applyTheme();
+    applyFont();
+    applySkin();
+    applyFontFamily();
+    applyLineHeight();
+    applySpeechRate();
+    toast('外观设置已恢复默认');
   }
 
   function pickSpeechRate(value) {
@@ -2970,6 +2992,8 @@
       state.calendarMonth = '';
       renderCalendar();
     });
+    const resetPrefsBtn = $('#resetPrefsBtn');
+    if (resetPrefsBtn) resetPrefsBtn.addEventListener('click', resetPrefs);
     const exportBtn = $('#exportBtn');
     if (exportBtn) exportBtn.addEventListener('click', exportBackup);
     const exportMdBtn = $('#exportMdBtn');
