@@ -30,7 +30,7 @@
   const THEME_LABELS = { auto: '跟随系统', light: '浅色', dark: '深色' };
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝' };
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '7.8.0';
+  const APP_VERSION = '7.9.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MS = 3 * 60 * 1000;
@@ -81,6 +81,7 @@
     focus: {},
     excerpts: [],
     excerptSpotlightSeed: 0,
+    todayExcerptItem: null,
     calendarMonth: '',
   };
 
@@ -575,9 +576,10 @@
     const card = $('#todayExcerptCard');
     if (!card) return;
     const list = state.excerpts || [];
-    if (!list.length || !state.data) { card.hidden = true; return; }
+    if (!list.length || !state.data) { card.hidden = true; state.todayExcerptItem = null; return; }
     const picked = Core.pickExcerpt(list, `${Core.todayISO()}#${state.excerptSpotlightSeed}`);
-    if (!picked) { card.hidden = true; return; }
+    if (!picked) { card.hidden = true; state.todayExcerptItem = null; return; }
+    state.todayExcerptItem = picked;
     card.hidden = false;
     const textEl = $('#todayExcerptText');
     const fromEl = $('#todayExcerptFrom');
@@ -2410,6 +2412,17 @@
       if (target.id === 'todayExcerptSwap') {
         state.excerptSpotlightSeed += 1;
         renderTodayExcerpt();
+        return;
+      }
+      if (target.id === 'todayExcerptCopy') {
+        const item = state.todayExcerptItem;
+        if (!item) return;
+        const ok = await copyText(item.from ? `${item.text}\n—— ${item.from}` : item.text);
+        toast(ok ? '摘录已复制' : '复制失败');
+        return;
+      }
+      if (target.id === 'todayExcerptSave') {
+        if (state.todayExcerptItem) await shareExcerptCard(state.todayExcerptItem);
         return;
       }
       if (target.dataset.reviewRate) {
