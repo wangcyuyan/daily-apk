@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '15.1.0';
+  const APP_VERSION = '15.2.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -72,6 +72,7 @@
     readerDate: null,
     readerReturnFocus: null,
     readerReturnRoute: '#today',
+    readerScrollY: 0,
     pendingReaderDate: null,
     read: new Set(),
     recall: new Set(),
@@ -1254,6 +1255,7 @@
     if (!wasOpen) {
       state.readerReturnFocus = document.activeElement;
       state.readerReturnRoute = opts.keepReturn === false ? '#today' : currentRouteString();
+      state.readerScrollY = window.scrollY || window.pageYOffset || 0;
     }
     state.readerDate = date;
     state.lastRead = { date, ts: new Date().toISOString() };
@@ -1403,6 +1405,10 @@
     const target = state.readerReturnFocus;
     state.readerReturnFocus = null;
     if (target && typeof target.focus === 'function' && document.contains(target)) target.focus();
+    if (state.readerScrollY) {
+      try { window.scrollTo(0, state.readerScrollY); } catch (e) { /* ignore */ }
+      state.readerScrollY = 0;
+    }
   }
 
   // ---------- 专注计时（v5.8.0） ----------
