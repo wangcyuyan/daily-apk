@@ -40,7 +40,7 @@
   const SKIN_LABELS = { paper: '宣纸', jade: '青瓷', amber: '暖阳', indigo: '靛蓝', rose: '胭脂', slate: '墨灰' };
   const LINE_HEIGHTS = [1.65, 1.85, 2.15];
   const TABS = ['today', 'archive', 'mine'];
-  const APP_VERSION = '15.5.0';
+  const APP_VERSION = '15.6.0';
   const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   const NOTE_MAX = 2000;
   const FOCUS_MINUTES = [1, 3, 5, 10];
@@ -684,7 +684,17 @@
     $('#todayDate').textContent = `${Core.longDate(data.date)} ·\u00a0今日`;
     $('#todaySub').textContent = `${Core.sourceLabel(data.source)}。读一点，想一下，用一次。`;
     const unread = Core.countUnread(state.archive, readDatesArray());
-    $('#todayMeta').textContent = `本周已读\u00a0${progress.daysRead}/7 · 最长连续\u00a0${progress.longest}\u00a0天 · 预计\u00a0${Core.readingMinutes(data)}\u00a0分钟${unread ? ` · 待读\u00a0${unread}\u00a0期` : ''}`;
+    const metaEl = $('#todayMeta');
+    if (metaEl) {
+      const parts = [
+        `本周已读\u00a0${progress.daysRead}/7`,
+        `最长连续\u00a0${progress.longest}\u00a0天`,
+        `预计\u00a0${Core.readingMinutes(data)}\u00a0分钟`,
+      ];
+      if (unread) parts.push(`待读\u00a0${unread}\u00a0期`);
+      metaEl.replaceChildren();
+      parts.forEach((part, i) => metaEl.appendChild(node('span', 'meta-piece', i < parts.length - 1 ? `${part}\u00a0·` : part)));
+    }
     const heroGoal = $('#todayGoalBar');
     if (heroGoal) {
       const goalInfo = Core.weekGoalProgress(readDatesArray(), today, state.goal);
@@ -1099,6 +1109,17 @@
       countEl.textContent = filtering
         ? `筛选出 ${filtered.length} 期` + (state.sort === 'old' ? '（由旧到新）' : '')
         : `共 ${filtered.length} 期` + (state.sort === 'old' ? '（由旧到新）' : '');
+    }
+
+    const filterSummary = $('#filterSummary');
+    if (filterSummary) {
+      const bits = [];
+      if (state.statusFilter === 'unread') bits.push('只看未读');
+      else if (state.statusFilter === 'fav') bits.push('只看已收藏');
+      if (state.tag && state.tag !== '全部') bits.push(`#${state.tag}`);
+      if (state.month) bits.push(state.month);
+      if (state.sort === 'old') bits.push('由旧到新');
+      filterSummary.textContent = bits.length ? `筛选与排序（${bits.join(' · ')}）` : '筛选与排序';
     }
 
     listEl.replaceChildren();
@@ -1523,6 +1544,8 @@
       box.appendChild(node('small', null, item.unit));
       grid.appendChild(box);
     });
+    const meta = $('#statsMeta');
+    if (meta) meta.textContent = `已读 ${state.read.size} 天 · ${minutes} 分钟`;
   }
 
   function renderHeatmap() {
@@ -1558,15 +1581,16 @@
   function renderWeekly(review) {
     weeklyReview = review;
     const panel = $('#weeklyPanel');
-    panel.replaceChildren();
-    const head = node('div', 'panel-head');
-    head.appendChild(node('h2', null, '本周回顾'));
+    const host = $('#weeklyBody');
+    if (!panel || !host) return;
+    host.replaceChildren();
+    const meta = $('#weeklyMeta');
+    if (meta) meta.textContent = `已读 ${review.daysRead} / 7 天`;
     const tools = node('div', 'panel-tools');
     tools.appendChild(node('span', 'panel-count', `${Core.shortDate(review.weekStart)} — ${Core.shortDate(review.weekEnd)}`));
     tools.appendChild(makeButton('link-btn', '复制', { 'data-action': 'copy-weekly', 'aria-label': '复制本周回顾 Markdown' }));
     tools.appendChild(makeButton('link-btn', '存图', { 'data-action': 'share-weekly', 'aria-label': '生成本周回顾分享图' }));
-    head.appendChild(tools);
-    panel.appendChild(head);
+    host.appendChild(tools);
 
     const strip = node('div', 'week-strip');
     const readSet = new Set(readDatesArray());
@@ -1578,13 +1602,13 @@
       cell.appendChild(node('i', 'week-cell-dot'));
       strip.appendChild(cell);
     });
-    panel.appendChild(strip);
+    host.appendChild(strip);
 
     const progress = node('div', 'week-progress');
     const bar = node('i');
     bar.style.width = `${Math.round((review.daysRead / 7) * 100)}%`;
     progress.appendChild(bar);
-    panel.appendChild(progress);
+    host.appendChild(progress);
 
     const summary = node('p', 'weekly-summary');
     const lastWeekDates = Core.weekDates(Core.addDays(review.weekStart, -7));
@@ -1595,12 +1619,12 @@
     summary.textContent = (review.daysRead
       ? `本周已读 ${review.daysRead} / 7 天。` + (review.topTags.length ? `读到最多的主题是「${review.topTags.map((t) => t.tag).join('」「')}」。` : '')
       : '本周还没有打卡。读一页，给这周开个头。') + `上周 ${lastWeekRead} 天，${trend}。` + (weekDone ? `本周完成「今日一用」${weekDone} 天。` : '');
-    panel.appendChild(summary);
+    host.appendChild(summary);
 
     if (review.topTags.length) {
       const chips = node('div', 'archive-tags');
       review.topTags.forEach(({ tag, count }) => chips.appendChild(node('span', 'mini-tag', `${tag} ×${count}`)));
-      panel.appendChild(chips);
+      host.appendChild(chips);
     }
 
     if (review.entries.length) {
@@ -1616,9 +1640,9 @@
         row.appendChild(node('span', 'weekly-row-mark', readSet.has(entry.date) ? '✓' : '›'));
         list.appendChild(row);
       });
-      panel.appendChild(list);
+      host.appendChild(list);
     } else {
-      panel.appendChild(node('p', 'muted small', '本周的归档内容还没上线，先读读今天的两页吧。'));
+      host.appendChild(node('p', 'muted small', '本周的归档内容还没上线，先读读今天的两页吧。'));
     }
 
     if (review.notes.length) {
@@ -1626,7 +1650,7 @@
       const noteBox = node('div', 'weekly-note');
       noteBox.appendChild(node('span', 'section-kicker', `本周笔记 · ${Core.shortDate(latest.date)}`));
       noteBox.appendChild(node('p', null, latest.text.length > 120 ? latest.text.slice(0, 120) + '……' : latest.text));
-      panel.appendChild(noteBox);
+      host.appendChild(noteBox);
     }
   }
 
@@ -1694,7 +1718,8 @@
 
   function renderMonthly() {
     const panel = $('#monthlyPanel');
-    if (!panel) return;
+    const host = $('#monthlyBody');
+    if (!panel || !host) return;
     const report = Core.buildMonthlyReport({
       archive: state.archive,
       readDates: readDatesArray(),
@@ -1703,32 +1728,31 @@
       today: Core.todayISO(),
     });
     monthlyReport = report;
-    panel.replaceChildren();
-    const head = node('div', 'panel-head');
-    head.appendChild(node('h2', null, '本月回顾'));
+    if (host) host.replaceChildren();
+    const meta = $('#monthlyMeta');
+    if (meta) meta.textContent = `已读 ${report.readDays} / ${report.daysInMonth} 天`;
     const tools = node('div', 'panel-tools');
     tools.appendChild(node('span', 'panel-count', `${report.month} · ${report.daysInMonth} 天`));
     tools.appendChild(makeButton('link-btn', '复制', { 'data-action': 'copy-monthly', 'aria-label': '复制本月回顾 Markdown' }));
     tools.appendChild(makeButton('link-btn', '存图', { 'data-action': 'share-monthly', 'aria-label': '生成本月回顾分享图' }));
-    head.appendChild(tools);
-    panel.appendChild(head);
+    host.appendChild(tools);
 
     const progress = node('div', 'week-progress');
     const bar = node('i');
     bar.style.width = `${Math.round((report.readDays / report.daysInMonth) * 100)}%`;
     progress.appendChild(bar);
-    panel.appendChild(progress);
+    host.appendChild(progress);
 
     const summary = node('p', 'weekly-summary');
     summary.textContent = report.readDays
       ? `本月已读 ${report.readDays} / ${report.daysInMonth} 天，读完 ${report.readEntries} / ${report.entries.length} 期，最长连续 ${report.longestStreak} 天，约 ${report.minutes} 分钟。`
       : '本月还没有打卡。从今天开始，给这个月留下第一页。';
-    panel.appendChild(summary);
+    host.appendChild(summary);
 
     if (report.topTags.length) {
       const chips = node('div', 'archive-tags');
       report.topTags.forEach(({ tag, count }) => chips.appendChild(node('span', 'mini-tag', `${tag} ×${count}`)));
-      panel.appendChild(chips);
+      host.appendChild(chips);
     }
 
     if (report.entries.length) {
@@ -1745,19 +1769,20 @@
         row.appendChild(node('span', 'weekly-row-mark', readSet.has(entry.date) ? '✓' : '›'));
         list.appendChild(row);
       });
-      panel.appendChild(list);
+      host.appendChild(list);
     } else {
-      panel.appendChild(node('p', 'muted small', '本月还没有归档内容。'));
+      host.appendChild(node('p', 'muted small', '本月还没有归档内容。'));
     }
 
     const extra = node('p', 'muted small');
     extra.textContent = `本月收藏 ${report.favoritesCount} 条 · 笔记 ${report.notesCount} 篇`;
-    panel.appendChild(extra);
+    host.appendChild(extra);
   }
 
   function renderYearly() {
     const panel = $('#yearlyPanel');
-    if (!panel) return;
+    const host = $('#yearlyBody');
+    if (!panel || !host) return;
     const report = Core.buildYearReport({
       archive: state.archive,
       readDates: readDatesArray(),
@@ -1769,20 +1794,19 @@
       today: Core.todayISO(),
     });
     yearlyReport = report;
-    panel.replaceChildren();
-    const head = node('div', 'panel-head');
-    head.appendChild(node('h2', null, '年度回顾'));
+    if (host) host.replaceChildren();
+    const meta = $('#yearlyMeta');
+    if (meta) meta.textContent = `已读 ${report.readDays} 天`;
     const tools = node('div', 'panel-tools');
     tools.appendChild(node('span', 'panel-count', `${report.year} 年`));
     tools.appendChild(makeButton('link-btn', '复制', { 'data-action': 'copy-yearly', 'aria-label': '复制年度回顾 Markdown' }));
     tools.appendChild(makeButton('link-btn', '存图', { 'data-action': 'share-yearly', 'aria-label': '生成年度回顾分享图' }));
-    head.appendChild(tools);
-    panel.appendChild(head);
+    host.appendChild(tools);
     const summary = node('p', 'weekly-summary');
     summary.textContent = report.readDays
       ? `${report.year} 年已读 ${report.readDays} 天，读完 ${report.readEntries} / ${report.totalEntries} 期，收藏 ${report.favoritesCount} 条，笔记 ${report.notesCount} 篇，专注 ${report.focusMinutes} 分钟。`
       : `${report.year} 年还没有打卡。新的年度，从第一页开始。`;
-    panel.appendChild(summary);
+    host.appendChild(summary);
     const bars = node('div', 'year-months');
     report.months.forEach((m) => {
       const col = node('div', 'year-month');
@@ -1793,11 +1817,11 @@
       col.title = `${m.month}：${m.readDays} 天`;
       bars.appendChild(col);
     });
-    panel.appendChild(bars);
+    host.appendChild(bars);
     if (report.topTags.length) {
       const chips = node('div', 'archive-tags');
       report.topTags.forEach(({ tag, count }) => chips.appendChild(node('span', 'mini-tag', `${tag} ×${count}`)));
-      panel.appendChild(chips);
+      host.appendChild(chips);
     }
   }
 
@@ -1834,9 +1858,11 @@
   function renderLastBackup() {
     const el = $('#lastBackupInfo');
     if (!el) return;
+    const meta = $('#lastBackupMeta');
     const iso = storageGet(KEYS.lastBackup, '');
     if (!iso) {
       el.textContent = '还没导出过备份。建议定期导出，换设备时可一键导入。';
+      if (meta) meta.textContent = '未备份';
       return;
     }
     let overdue = false;
@@ -1845,6 +1871,7 @@
       overdue = Number.isFinite(ts) && (Date.now() - ts) > 30 * 86400000;
     } catch (e) { /* ignore */ }
     el.textContent = `上次备份：${formatDateTime(iso)}${overdue ? '（已超过 30 天，建议再导出一次）' : ''} · 建议定期导出，换设备时可一键导入`;
+    if (meta) meta.textContent = overdue ? '已备份（超过 30 天）' : '已备份';
   }
 
   function renderStorageUsage() {
@@ -2367,6 +2394,8 @@
         'data-week-goal': n, 'aria-pressed': gp.target === n ? 'true' : 'false',
       }));
     });
+    const meta = $('#goalMeta');
+    if (meta) meta.textContent = `已读 ${gp.read} / ${gp.target} 天`;
   }
 
   function renderBadges() {
@@ -3265,12 +3294,26 @@
       }
     });
 
+    // 「更多」浮层：点外面关掉；同一时间只开一个
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && e.target.closest('.inline-more')) return;
+      document.querySelectorAll('.inline-more[open]').forEach((m) => { m.open = false; });
+    });
+    document.addEventListener('toggle', (e) => {
+      const d = e.target;
+      if (d && d.classList && d.classList.contains('inline-more') && d.open) {
+        document.querySelectorAll('.inline-more[open]').forEach((m) => { if (m !== d) m.open = false; });
+      }
+    }, true);
+
     // 动态内容统一事件委托
     document.addEventListener('click', async (e) => {
       const target = e.target && e.target.closest
         ? e.target.closest('button, [data-open-reader], [data-tag], [data-status]')
         : null;
       if (!target) return;
+
+      if (target.closest('summary') && target.tagName !== 'SUMMARY') e.preventDefault();
 
       if (target.id === 'todayExcerptSwap') {
         state.excerptSpotlightSeed += 1;

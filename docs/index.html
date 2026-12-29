@@ -114,51 +114,60 @@
 
         <div class="today-actions" id="todayActions" hidden>
           <button class="btn primary" id="markReadBtn" type="button">✓ 今日读完，打卡</button>
-          <button class="btn ghost" id="surpriseBtn" type="button" title="随机读一篇往期">🎲 随机一篇</button>
-          <button class="btn ghost" id="copyTodayBtn" type="button" title="复制今日两条内容的 Markdown" data-action="copy-today">📋 复制今日</button>
-          <button class="btn ghost" id="printTodayBtn" type="button" title="打印今日两条内容">🖨 打印</button>
           <button class="btn ghost" id="todayExcerptSelBtn" type="button" hidden title="把选中的文字存入摘录本">✂ 摘录选中</button>
           <button class="btn ghost" id="resumeBtn" type="button" hidden>继续上次阅读</button>
           <button class="btn ghost" id="unreadBtn" type="button" hidden>读一期未读</button>
+          <details class="inline-more" id="todayMoreMenu">
+            <summary class="btn ghost small" aria-label="更多操作">⋯ 更多</summary>
+            <div class="more-panel">
+              <button class="btn ghost small" id="surpriseBtn" type="button" title="随机读一篇往期">🎲 随机一篇</button>
+              <button class="btn ghost small" id="copyTodayBtn" type="button" title="复制今日两条内容的 Markdown" data-action="copy-today">📋 复制今日</button>
+              <button class="btn ghost small" id="printTodayBtn" type="button" title="打印今日两条内容">🖨 打印</button>
+            </div>
+          </details>
           <span class="today-hint" id="todayHint">读完两页，给今天留个记号。</span>
         </div>
 
-        <section class="note-card" id="todayNoteCard" hidden>
-          <div class="note-head">
-            <label for="todayNote">今日随想</label>
-            <span class="note-tools">
-              <span class="note-status" id="noteStatus">仅保存在本机</span>
-              <button type="button" class="link-btn" id="noteClearBtn">清空</button>
-            </span>
+        <details class="note-card fold-card" id="todayNoteCard" hidden>
+          <summary class="fold-summary">
+            <span class="fold-title">✎ 今日随想</span>
+            <span class="note-status" id="noteStatus">仅保存在本机</span>
+          </summary>
+          <div class="fold-body">
+            <textarea id="todayNote" rows="3" placeholder="一句话记下今天的一点触动……" maxlength="2000" aria-label="今日随想"></textarea>
+            <div class="note-foot">
+              <span>不用写得漂亮，真实就好。</span>
+              <span class="note-tools">
+                <button type="button" class="link-btn" id="noteClearBtn">清空</button>
+                <span>🔒 不会上传</span>
+              </span>
+            </div>
           </div>
-          <textarea id="todayNote" rows="3" placeholder="一句话记下今天的一点触动……" maxlength="2000"></textarea>
-          <div class="note-foot">
-            <span>不用写得漂亮，真实就好。</span>
-            <span>🔒 不会上传</span>
-          </div>
-        </section>
+        </details>
 
-        <section class="review-panel" id="reviewPanel" aria-label="间隔复习" hidden>
-          <div class="review-head">
-            <h2>🔁 间隔复习</h2>
+        <details class="review-panel fold-card" id="reviewPanel" aria-label="间隔复习" hidden>
+          <summary class="fold-summary">
+            <span class="fold-title">🔁 间隔复习</span>
             <span class="review-count" id="reviewCount"></span>
-          </div>
-          <div id="reviewList" class="review-list"></div>
-        </section>
+          </summary>
+          <div id="reviewList" class="review-list fold-body"></div>
+        </details>
 
-        <section class="today-excerpt-card" id="todayExcerptCard" aria-label="我的摘录" hidden>
-          <div class="today-excerpt-head">
-            <h2>📖 今日摘录</h2>
-            <span class="note-tools">
+        <details class="today-excerpt-card fold-card" id="todayExcerptCard" aria-label="我的摘录" hidden>
+          <summary class="fold-summary">
+            <span class="fold-title">📖 今日摘录</span>
+            <span class="fold-tools">
               <button type="button" class="link-btn" id="todayExcerptLink" hidden>原文</button>
               <button type="button" class="link-btn" id="todayExcerptCopy">复制</button>
               <button type="button" class="link-btn" id="todayExcerptSave">存图</button>
               <button type="button" class="link-btn" id="todayExcerptSwap">换一条</button>
             </span>
+          </summary>
+          <div class="fold-body">
+            <blockquote class="today-excerpt-text" id="todayExcerptText"></blockquote>
+            <p class="today-excerpt-from" id="todayExcerptFrom"></p>
           </div>
-          <blockquote class="today-excerpt-text" id="todayExcerptText"></blockquote>
-          <p class="today-excerpt-from" id="todayExcerptFrom"></p>
-        </section>
+        </details>
 
         <details class="about-card">
           <summary>关于这一页</summary>
@@ -186,17 +195,24 @@
             <button type="button" class="search-clear" id="searchClearBtn" aria-label="清空搜索" hidden>✕</button>
           </div>
           <div id="searchHistory" class="search-history" aria-label="最近搜索" hidden></div>
-          <div class="filter-row">
-            <div class="chips" id="statusChips" role="group" aria-label="按阅读状态筛选"></div>
-            <div class="filter-actions">
-              <button type="button" class="chip" id="sortBtn" aria-label="切换排序">最新在前 ↓</button>
-              <button type="button" class="chip" id="randomBtn" aria-label="随机打开一篇往期">随机一篇</button>
-              <input type="date" id="dateJump" class="chip date-jump" aria-label="按日期直达某一天的往期内容" title="按日期直达">
-            </div>
-          </div>
           <p class="archive-count" id="archiveCount" aria-live="polite"></p>
-          <div class="chips" id="monthChips" role="group" aria-label="按月份筛选"></div>
-          <div class="chips" id="tagChips" role="group" aria-label="按标签筛选"></div>
+          <details class="filter-more" id="archiveFilters">
+            <summary>
+              <span id="filterSummary">筛选与排序</span>
+            </summary>
+            <div class="filter-body">
+              <div class="filter-row">
+                <div class="chips" id="statusChips" role="group" aria-label="按阅读状态筛选"></div>
+                <div class="filter-actions">
+                  <button type="button" class="chip" id="sortBtn" aria-label="切换排序">最新在前 ↓</button>
+                  <button type="button" class="chip" id="randomBtn" aria-label="随机打开一篇往期">随机一篇</button>
+                  <input type="date" id="dateJump" class="chip date-jump" aria-label="按日期直达某一天的往期内容" title="按日期直达">
+                </div>
+              </div>
+              <div class="chips" id="monthChips" role="group" aria-label="按月份筛选"></div>
+              <div class="chips" id="tagChips" role="group" aria-label="按标签筛选"></div>
+            </div>
+          </details>
         </div>
 
         <div id="archiveList" class="archive-list" aria-live="polite"></div>
@@ -209,56 +225,6 @@
           <h1>你的阅读足迹</h1>
           <p class="page-sub">所有记录只保存在这台设备的浏览器里。</p>
         </section>
-
-        <div class="stats-grid" id="statsGrid"></div>
-
-        <section class="panel heatmap-panel" id="heatmapPanel" aria-label="阅读热力图">
-          <div class="panel-head">
-            <h2>阅读热力</h2>
-            <span class="panel-count" id="heatmapCount"></span>
-          </div>
-          <div class="heatmap" id="heatmapGrid"></div>
-          <p class="heatmap-legend"><span>少</span><i class="heat-cell"></i><i class="heat-cell read"></i><i class="heat-cell read strong"></i><span>多 · 最近 8 周</span></p>
-        </section>
-
-        <section class="panel calendar-panel" id="calendarPanel" aria-label="打卡日历">
-          <div class="panel-head">
-            <h2>打卡日历</h2>
-            <span class="panel-count" id="calendarCount"></span>
-          </div>
-          <div class="calendar-nav">
-            <button type="button" class="mini-btn" id="calendarPrev" aria-label="上个月">‹</button>
-            <strong id="calendarLabel"></strong>
-            <div class="calendar-nav-right">
-              <button type="button" class="mini-btn" id="calendarToday">本月</button>
-              <button type="button" class="mini-btn" id="calendarNext" aria-label="下个月">›</button>
-            </div>
-          </div>
-          <div class="calendar-grid" id="calendarGrid" role="group" aria-label="按月查看打卡记录"></div>
-        </section>
-
-        <section class="panel weekly-panel" id="weeklyPanel" aria-label="本周回顾"></section>
-
-        <section class="panel goal-panel" id="goalPanel" aria-label="本周阅读目标">
-          <div class="panel-head">
-            <h2>本周目标</h2>
-            <div class="goal-targets" id="goalTargets" role="group" aria-label="每周阅读天数目标"></div>
-          </div>
-          <div class="goal-progress"><i id="goalBar"></i></div>
-          <p class="goal-text" id="goalText"></p>
-        </section>
-
-        <section class="panel badges-panel" id="badgesPanel" aria-label="成就徽章">
-          <div class="panel-head">
-            <h2>成就徽章</h2>
-            <span class="panel-count" id="badgesCount"></span>
-          </div>
-          <div id="badgesGrid" class="badges-grid"></div>
-        </section>
-
-        <section class="panel monthly-panel" id="monthlyPanel" aria-label="本月回顾"></section>
-
-        <section class="panel yearly-panel" id="yearlyPanel" aria-label="年度回顾"></section>
 
         <div class="search-box mine-search">
           <span class="search-icon" aria-hidden="true">⌕</span>
@@ -287,9 +253,11 @@
           <div class="panel-head">
             <h2>我的摘录</h2>
             <span class="panel-count" id="excerptsCount"></span>
-            <button type="button" class="btn ghost small" id="exportExcerptsBtn">导出摘录</button>
-            <button type="button" class="btn ghost small" id="copyExcerptsBtn">复制全部</button>
-            <button type="button" class="btn ghost small" id="excerptSortBtn">最新在前 ↓</button>
+          </div>
+          <div class="panel-tools excerpt-tools">
+            <button type="button" class="link-btn" id="exportExcerptsBtn">导出摘录</button>
+            <button type="button" class="link-btn" id="copyExcerptsBtn">复制全部</button>
+            <button type="button" class="link-btn" id="excerptSortBtn">最新在前 ↓</button>
           </div>
           <p class="muted small">读到喜欢的句子，摘下来存进自己的小本子（Ctrl / ⌘ + Enter 保存）。</p>
           <div class="excerpt-form">
@@ -302,79 +270,167 @@
           <div id="excerptsList" class="list-stack"></div>
         </section>
 
-        <section class="panel" aria-label="阅读设置">
-          <div class="panel-head"><h2>阅读设置</h2></div>
-          <div class="setting-row">
-            <span>正文字号</span>
-            <div class="stepper">
-              <button type="button" class="step-btn" data-font-delta="-1" aria-label="减小字号">A-</button>
-              <span id="fontValue">标准</span>
-              <button type="button" class="step-btn" data-font-delta="1" aria-label="增大字号">A+</button>
+        <h2 class="section-title">阅读足迹</h2>
+
+        <details class="panel fold-card" id="statsPanel">
+          <summary class="fold-summary">
+            <span class="fold-title">数据总览</span>
+            <span class="fold-meta" id="statsMeta"></span>
+          </summary>
+          <div class="fold-body"><div class="stats-grid" id="statsGrid"></div></div>
+        </details>
+
+        <details class="panel fold-card" id="heatmapPanel" aria-label="阅读热力图">
+          <summary class="fold-summary">
+            <span class="fold-title">阅读热力</span>
+            <span class="fold-meta" id="heatmapCount"></span>
+          </summary>
+          <div class="fold-body">
+            <div class="heatmap" id="heatmapGrid"></div>
+            <p class="heatmap-legend"><span>少</span><i class="heat-cell"></i><i class="heat-cell read"></i><i class="heat-cell read strong"></i><span>多 · 最近 8 周</span></p>
+          </div>
+        </details>
+
+        <details class="panel fold-card" id="calendarPanel" aria-label="打卡日历">
+          <summary class="fold-summary">
+            <span class="fold-title">打卡日历</span>
+            <span class="fold-meta" id="calendarCount"></span>
+          </summary>
+          <div class="fold-body">
+            <div class="calendar-nav">
+              <button type="button" class="mini-btn" id="calendarPrev" aria-label="上个月">‹</button>
+              <strong id="calendarLabel"></strong>
+              <div class="calendar-nav-right">
+                <button type="button" class="mini-btn" id="calendarToday">本月</button>
+                <button type="button" class="mini-btn" id="calendarNext" aria-label="下个月">›</button>
+              </div>
+            </div>
+            <div class="calendar-grid" id="calendarGrid" role="group" aria-label="按月查看打卡记录"></div>
+          </div>
+        </details>
+
+        <details class="panel fold-card" id="weeklyPanel" aria-label="本周回顾">
+          <summary class="fold-summary">
+            <span class="fold-title">本周回顾</span>
+            <span class="fold-meta" id="weeklyMeta"></span>
+          </summary>
+          <div class="fold-body" id="weeklyBody"></div>
+        </details>
+
+        <details class="panel fold-card" id="goalPanel" aria-label="本周阅读目标">
+          <summary class="fold-summary">
+            <span class="fold-title">本周目标</span>
+            <span class="fold-meta" id="goalMeta"></span>
+          </summary>
+          <div class="fold-body">
+            <div class="goal-targets" id="goalTargets" role="group" aria-label="每周阅读天数目标"></div>
+            <div class="goal-progress"><i id="goalBar"></i></div>
+            <p class="goal-text" id="goalText"></p>
+          </div>
+        </details>
+
+        <details class="panel fold-card" id="badgesPanel" aria-label="成就徽章">
+          <summary class="fold-summary">
+            <span class="fold-title">成就徽章</span>
+            <span class="fold-meta" id="badgesCount"></span>
+          </summary>
+          <div class="fold-body"><div id="badgesGrid" class="badges-grid"></div></div>
+        </details>
+
+        <details class="panel fold-card" id="monthlyPanel" aria-label="本月回顾">
+          <summary class="fold-summary">
+            <span class="fold-title">本月回顾</span>
+            <span class="fold-meta" id="monthlyMeta"></span>
+          </summary>
+          <div class="fold-body" id="monthlyBody"></div>
+        </details>
+
+        <details class="panel fold-card" id="yearlyPanel" aria-label="年度回顾">
+          <summary class="fold-summary">
+            <span class="fold-title">年度回顾</span>
+            <span class="fold-meta" id="yearlyMeta"></span>
+          </summary>
+          <div class="fold-body" id="yearlyBody"></div>
+        </details>
+
+        <details class="panel fold-card" id="settingsPanel" aria-label="阅读设置">
+          <summary class="fold-summary">
+            <span class="fold-title">阅读设置</span>
+            <span class="fold-meta">外观 · 提醒 · 更新</span>
+          </summary>
+          <div class="fold-body">
+            <div class="setting-row">
+              <span>正文字号</span>
+              <div class="stepper">
+                <button type="button" class="step-btn" data-font-delta="-1" aria-label="减小字号">A-</button>
+                <span id="fontValue">标准</span>
+                <button type="button" class="step-btn" data-font-delta="1" aria-label="增大字号">A+</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span>正文字体</span>
+              <div class="skin-chips" role="group" aria-label="正文字体">
+                <button type="button" class="skin-chip" data-font-family="serif" aria-pressed="true">宋体</button>
+                <button type="button" class="skin-chip" data-font-family="sans" aria-pressed="false">黑体</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span>外观主题</span>
+              <button type="button" class="btn ghost small" id="themeBtn2">主题：跟随系统</button>
+            </div>
+            <div class="setting-row">
+              <span>配色皮肤</span>
+              <div class="skin-chips" role="group" aria-label="配色皮肤">
+                <button type="button" class="skin-chip" data-skin-pick="paper" aria-pressed="true">宣纸</button>
+                <button type="button" class="skin-chip" data-skin-pick="jade" aria-pressed="false">青瓷</button>
+                <button type="button" class="skin-chip" data-skin-pick="amber" aria-pressed="false">暖阳</button>
+                <button type="button" class="skin-chip" data-skin-pick="indigo" aria-pressed="false">靛蓝</button>
+                <button type="button" class="skin-chip" data-skin-pick="rose" aria-pressed="false">胭脂</button>
+                <button type="button" class="skin-chip" data-skin-pick="slate" aria-pressed="false">墨灰</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span>阅读行距</span>
+              <div class="skin-chips" role="group" aria-label="阅读行距">
+                <button type="button" class="skin-chip" data-line-height="1.65" aria-pressed="false">紧凑</button>
+                <button type="button" class="skin-chip" data-line-height="1.85" aria-pressed="true">标准</button>
+                <button type="button" class="skin-chip" data-line-height="2.15" aria-pressed="false">宽松</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span>朗读语速</span>
+              <div class="skin-chips" role="group" aria-label="朗读语速">
+                <button type="button" class="skin-chip" data-speech-rate="0.8" aria-pressed="false">慢</button>
+                <button type="button" class="skin-chip" data-speech-rate="1" aria-pressed="true">标准</button>
+                <button type="button" class="skin-chip" data-speech-rate="1.2" aria-pressed="false">快</button>
+                <button type="button" class="skin-chip" data-speech-rate="1.5" aria-pressed="false">很快</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <span>恢复默认</span>
+              <button type="button" class="btn ghost small" id="resetPrefsBtn">恢复默认外观</button>
+            </div>
+            <div class="setting-row">
+              <span>离线缓存</span>
+              <span class="muted small" id="offlineInfo">—</span>
+            </div>
+            <div class="setting-row">
+              <span>本机数据</span>
+              <span class="muted small" id="storageUsage">—</span>
+            </div>
+            <div class="setting-row">
+              <span>内容更新</span>
+              <button type="button" class="btn ghost small" id="refreshBtn">立即检查更新</button>
+            </div>
+            <div class="setting-row">
+              <span>每日提醒</span>
+              <span class="reminder-controls">
+                <input type="time" class="reminder-time" id="reminderTime" value="08:00" aria-label="提醒时间" disabled>
+                <button type="button" class="btn ghost small" id="reminderToggle" aria-pressed="false">开启提醒</button>
+              </span>
             </div>
           </div>
-          <div class="setting-row">
-            <span>正文字体</span>
-            <div class="skin-chips" role="group" aria-label="正文字体">
-              <button type="button" class="skin-chip" data-font-family="serif" aria-pressed="true">宋体</button>
-              <button type="button" class="skin-chip" data-font-family="sans" aria-pressed="false">黑体</button>
-            </div>
-          </div>
-          <div class="setting-row">
-            <span>外观主题</span>
-            <button type="button" class="btn ghost small" id="themeBtn2">主题：跟随系统</button>
-          </div>
-          <div class="setting-row">
-            <span>配色皮肤</span>
-            <div class="skin-chips" role="group" aria-label="配色皮肤">
-              <button type="button" class="skin-chip" data-skin-pick="paper" aria-pressed="true">宣纸</button>
-              <button type="button" class="skin-chip" data-skin-pick="jade" aria-pressed="false">青瓷</button>
-              <button type="button" class="skin-chip" data-skin-pick="amber" aria-pressed="false">暖阳</button>
-              <button type="button" class="skin-chip" data-skin-pick="indigo" aria-pressed="false">靛蓝</button>
-              <button type="button" class="skin-chip" data-skin-pick="rose" aria-pressed="false">胭脂</button>
-              <button type="button" class="skin-chip" data-skin-pick="slate" aria-pressed="false">墨灰</button>
-            </div>
-          </div>
-          <div class="setting-row">
-            <span>阅读行距</span>
-            <div class="skin-chips" role="group" aria-label="阅读行距">
-              <button type="button" class="skin-chip" data-line-height="1.65" aria-pressed="false">紧凑</button>
-              <button type="button" class="skin-chip" data-line-height="1.85" aria-pressed="true">标准</button>
-              <button type="button" class="skin-chip" data-line-height="2.15" aria-pressed="false">宽松</button>
-            </div>
-          </div>
-          <div class="setting-row">
-            <span>朗读语速</span>
-            <div class="skin-chips" role="group" aria-label="朗读语速">
-              <button type="button" class="skin-chip" data-speech-rate="0.8" aria-pressed="false">慢</button>
-              <button type="button" class="skin-chip" data-speech-rate="1" aria-pressed="true">标准</button>
-              <button type="button" class="skin-chip" data-speech-rate="1.2" aria-pressed="false">快</button>
-              <button type="button" class="skin-chip" data-speech-rate="1.5" aria-pressed="false">很快</button>
-            </div>
-          </div>
-          <div class="setting-row">
-            <span>恢复默认</span>
-            <button type="button" class="btn ghost small" id="resetPrefsBtn">恢复默认外观</button>
-          </div>
-          <div class="setting-row">
-            <span>离线缓存</span>
-            <span class="muted small" id="offlineInfo">—</span>
-          </div>
-          <div class="setting-row">
-            <span>本机数据</span>
-            <span class="muted small" id="storageUsage">—</span>
-          </div>
-          <div class="setting-row">
-            <span>内容更新</span>
-            <button type="button" class="btn ghost small" id="refreshBtn">立即检查更新</button>
-          </div>
-          <div class="setting-row">
-            <span>每日提醒</span>
-            <span class="reminder-controls">
-              <input type="time" class="reminder-time" id="reminderTime" value="08:00" aria-label="提醒时间" disabled>
-              <button type="button" class="btn ghost small" id="reminderToggle" aria-pressed="false">开启提醒</button>
-            </span>
-          </div>
-        </section>
+        </details>
 
         <details class="about-card" id="installHelp">
           <summary>安装到桌面</summary>
@@ -395,17 +451,25 @@
           </div>
         </details>
 
-        <div class="mine-actions">
-          <button type="button" class="btn ghost" id="exportBtn">导出备份 (JSON)</button>
-          <button type="button" class="btn ghost" id="exportMdBtn">导出阅读手账 (Markdown)</button>
-          <label class="btn ghost file-btn">导入备份<input type="file" id="importInput" accept="application/json,.json" hidden></label>
-          <button type="button" class="btn danger" id="clearBtn">清除本机数据</button>
-          <p class="muted small backup-info" id="lastBackupInfo"></p>
-        </div>
+        <details class="panel fold-card" id="backupPanel" aria-label="备份与数据">
+          <summary class="fold-summary">
+            <span class="fold-title">备份与数据</span>
+            <span class="fold-meta" id="lastBackupMeta"></span>
+          </summary>
+          <div class="fold-body">
+            <div class="mine-actions">
+              <button type="button" class="btn ghost" id="exportBtn">导出备份 (JSON)</button>
+              <button type="button" class="btn ghost" id="exportMdBtn">导出阅读手账 (Markdown)</button>
+              <label class="btn ghost file-btn">导入备份<input type="file" id="importInput" accept="application/json,.json" hidden></label>
+              <button type="button" class="btn danger" id="clearBtn">清除本机数据</button>
+            </div>
+            <p class="muted small backup-info" id="lastBackupInfo"></p>
+          </div>
+        </details>
 
         <footer class="page-footer">
           <strong>每日一思</strong> · 每天两页，慢慢读。<br>
-          内容来自公开仓库，打卡 / 收藏 / 笔记均不离开本机。 <span id="appVersion">v3.1.0</span>
+          内容来自公开仓库，打卡 / 收藏 / 笔记均不离开本机。 <span id="appVersion">v15.6.0</span>
         </footer>
       </section>
     </main>
@@ -439,24 +503,33 @@
       </div>
       <div class="modal-actions modal-actions-main">
         <button type="button" class="btn primary small" id="readerReadBtn">✓ 这天读完了</button>
-        <button type="button" class="btn ghost small" id="readerLinkBtn">⧉ 复制本期链接</button>
-        <button type="button" class="btn ghost small" id="readerMdBtn">📋 复制全文</button>
         <button type="button" class="btn ghost small" id="readerExcerptSelBtn" hidden>✂ 摘录选中</button>
-        <button type="button" class="btn ghost small" id="readerFocusBtn">⏱ 专注 3 分钟</button>
         <span class="reader-focus" id="readerFocus" hidden></span>
-        <select id="readerFocusMinutes" class="focus-minutes" aria-label="专注时长">
-          <option value="1">1 分钟</option>
-          <option value="3">3 分钟</option>
-          <option value="5">5 分钟</option>
-          <option value="10">10 分钟</option>
-        </select>
+        <details class="inline-more" id="readerMoreMenu">
+          <summary class="btn ghost small" aria-label="更多操作">⋯ 更多</summary>
+          <div class="more-panel">
+            <button type="button" class="btn ghost small" id="readerLinkBtn">⧉ 复制本期链接</button>
+            <button type="button" class="btn ghost small" id="readerMdBtn">📋 复制全文</button>
+            <button type="button" class="btn ghost small" id="readerFocusBtn">⏱ 专注 3 分钟</button>
+            <select id="readerFocusMinutes" class="focus-minutes" aria-label="专注时长">
+              <option value="1">1 分钟</option>
+              <option value="3">3 分钟</option>
+              <option value="5">5 分钟</option>
+              <option value="10">10 分钟</option>
+            </select>
+          </div>
+        </details>
       </div>
       <div id="readerBody" class="cards"></div>
-      <div class="reader-note">
-        <label for="readerNote">这一期的笔记</label>
-        <textarea id="readerNote" rows="3" maxlength="2000" placeholder="写下这一期的想法…（仅保存在本机）"></textarea>
-        <span class="muted small reader-note-status" id="readerNoteStatus">仅保存在本机</span>
-      </div>
+      <details class="reader-note fold-card" id="readerNoteFold">
+        <summary class="fold-summary">
+          <span class="fold-title">✎ 这一期的笔记</span>
+          <span class="muted small reader-note-status" id="readerNoteStatus">仅保存在本机</span>
+        </summary>
+        <div class="fold-body">
+          <textarea id="readerNote" rows="3" maxlength="2000" placeholder="写下这一期的想法…（仅保存在本机）" aria-label="这一期的笔记"></textarea>
+        </div>
+      </details>
     </div>
   </div>
 
