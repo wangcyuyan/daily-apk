@@ -164,9 +164,75 @@ def test_online_psychology_with_fake_llm_and_partial_source(work, monkeypatch):
 def test_recent_titles_avoids_repeats_within_window():
     history = [{"date": "2026-12-20", "psychology": "心流（Flow）", "mao": "实践出真知"}]
     psy, mao, _ = gen.recent_titles(history, "2026-12-21")
-    assert "心流（Flow）" in psy
+    assert gen.norm_title("心流（Flow）") in psy
+    assert "实践出真知" in mao
     card = gen.pick(gen.PSYCHOLOGY_POOL, "2026-12-21", psy)
     assert card["title"] != "心流（Flow）"
+
+
+def test_recent_titles_window_is_180_days_bidirectional():
+    history = [
+        {"date": "2026-06-24", "psychology": "甲", "mao": "A"},   # 180 天前 -> 在窗口内
+        {"date": "2026-06-23", "psychology": "乙", "mao": "B"},   # 181 天前 -> 窗口外
+        {"date": "2026-12-21", "psychology": "丙", "mao": "C"},   # 同日 -> 窗口外
+        {"date": "2027-06-19", "psychology": "丁", "mao": "D"},   # 180 天后 -> 窗口内
+        {"date": "2027-06-20", "psychology": "戊", "mao": "E"},   # 181 天后 -> 窗口外
+    ]
+    psy, mao, _ = gen.recent_titles(history, "2026-12-21")
+    assert {"甲", "丁"} <= psy and not ({"乙", "丙", "戊"} & psy)
+    assert {"a", "d"} <= mao and not ({"b", "c", "e"} & mao)
+
+
+def test_archive_titles_are_used_for_dedupe(work):
+    out, archive, history = work / "data.json", work / "archive.json", work / "history.json"
+    first = gen.generate("2026-12-20", "curated", output=out, archive_path=archive,
+                         history_path=history, now=dt.datetime(2026, 12, 20, 7, 0, 0))
+    history.write_text("[]", encoding="utf-8")  # 即使账本丢了，归档也必须挡住重复
+    second = gen.generate("2026-12-21", "curated", output=out, archive_path=archive,
+                          history_path=history, now=dt.datetime(2026, 12, 21, 7, 0, 0))
+    assert second["psychology"]["title"] != first["psychology"]["title"]
+    assert second["mao"]["title"] != first["mao"]["title"]
+    assert second["mao"]["excerpt"] != first["mao"]["excerpt"]
+
+
+def test_pick_raises_when_pool_exhausted():
+    pool = [{"title": "甲"}, {"title": "乙"}]
+    with pytest.raises(RuntimeError):
+        gen.pick(pool, "2026-12-21", {"甲", "乙"})
+
+
+def test_duplicate_errors_catch_existing_archive_titles():
+    payload = {
+        "psychology": {"title": "心流（Flow）"},
+        "mao": {"title": "愚公移山", "excerpt": "愚公移山，人定胜天，这句话说得很实在。"},
+    }
+    a_psy, a_mao, a_keys = gen.archive_titles([{**payload, "date": "2026-12-20"}], "2026-12-21")
+    errs = gen._duplicate_errors(payload, a_psy, a_mao, a_keys)
+    assert any("心理标题" in e for e in errs)
+    assert any("毛选标题" in e for e in errs)
+    assert any("毛选原文" in e for e in errs)
+
+
+def test_validator_rejects_duplicate_titles_within_180_days(work):
+    payload = gen.generate("2026-12-21", "curated", output=work / "d.json",
+                           archive_path=work / "a.json", history_path=work / "h.json")
+    p2 = json.loads(json.dumps(payload, ensure_ascii=False))
+    p2["date"] = "2026-12-22"
+    archive = {"schema_version": 2, "updated_at": payload["generated_at"],
+               "entries": [payload, p2]}
+    errors = validate_archive(archive)
+    assert any("重复" in e and "2026-12-21" in e and "2026-12-22" in e for e in errors)
+
+
+def test_validator_allows_same_title_after_180_days(work):
+    payload = gen.generate("2026-12-21", "curated", output=work / "d.json",
+                           archive_path=work / "a.json", history_path=work / "h.json")
+    old = json.loads(json.dumps(payload, ensure_ascii=False))
+    old["date"] = "2026-01-01"
+    archive = {"schema_version": 2, "updated_at": payload["generated_at"],
+               "entries": [old, payload]}
+    errors = validate_archive(archive)
+    assert not any("重复" in e for e in errors)
 
 
 def test_validator_rejects_bad_payload(work):
@@ -213,8 +279,25 @@ def test_validator_rejects_unsorted_archive(work):
 
 def test_psychology_pool_has_unique_titles_and_valid_cards():
     titles = [item["title"] for item in gen.PSYCHOLOGY_POOL]
-    assert len(titles) >= 22
+    assert len(titles) >= 181
     assert len(titles) == len(set(titles))
     for item in gen.PSYCHOLOGY_POOL:
         assert len(item["content"].strip()) >= 8
         assert len(item["plain"].strip()) >= 20
+
+
+def test_pools_cover_full_180_day_no_repeat_window():
+    from validate_data import validate_card
+
+    assert gen.AVOID_DAYS == 180
+    psy_titles = {gen.norm_title(item["title"]) for item in gen.PSYCHOLOGY_POOL}
+    mao_titles = {gen.norm_title(item["title"]) for item in gen.MAO_POOL}
+    mao_fps = {gen.mao_fingerprint(item["excerpt"]) for item in gen.MAO_POOL}
+    assert len(psy_titles) >= gen.AVOID_DAYS + 1
+    assert len(mao_titles) >= gen.AVOID_DAYS + 1
+    assert None not in mao_fps and len(mao_fps) >= gen.AVOID_DAYS + 1
+    assert len(gen.MAO_POOL) == len(mao_titles)
+    for item in gen.PSYCHOLOGY_POOL:
+        assert validate_card(gen.enrich_card(item, "psychology", "offline"), "psychology") == []
+    for item in gen.MAO_POOL:
+        assert validate_card(gen.enrich_card(item, "mao", "offline"), "mao") == []

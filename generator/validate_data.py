@@ -22,10 +22,29 @@ ALLOWED_MODES = {"live", "curated"}
 ALLOWED_SOURCES = {"online", "mixed", "offline"}
 BAD_MARKERS = ("加载失败", "undefined", "NaN", "<script", "javascript:")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DUPLICATE_WINDOW_DAYS = 180
+GENERIC_MAO_TITLE = "毛选精选（真实文库）"
 
 
 def _text(value, lo, hi):
     return isinstance(value, str) and lo <= len(value.strip()) <= hi
+
+
+def _norm_title(title):
+    """标题去重键：去掉括号里的英文/注释、空白，并统一大小写。"""
+    if not title:
+        return ""
+    s = re.sub(r"[（(][^（）()]*[）)]", "", str(title))
+    s = re.sub(r"\s+", "", s)
+    return s.casefold()
+
+
+def _mao_fingerprint(excerpt):
+    """毛选原文去重指纹：去掉标点空白后取前 24 个字。"""
+    if not excerpt:
+        return ""
+    s = re.sub(r"[\s，。、；：！？「」《》（）\"'“”‘’…—\-]", "", str(excerpt))
+    return s[:24]
 
 
 def _valid_date(value):
@@ -166,6 +185,43 @@ def validate_archive(archive):
         errors.append("archive.entries 必须按日期升序排列")
     if len(entries) > 400:
         errors.append("archive.entries 超过 400 条上限")
+    # 180 天窗口内不得重复：心理标题 / 毛选标题（通用标题除外）/ 毛选原文指纹
+    dated = [(e.get("date"), e) for e in entries
+             if isinstance(e, dict) and _valid_date(e.get("date"))]
+    for i in range(len(dated)):
+        d1, e1 = dated[i]
+        try:
+            t1 = _dt.date.fromisoformat(d1)
+        except ValueError:
+            continue
+        p1 = e1.get("psychology") if isinstance(e1.get("psychology"), dict) else {}
+        m1 = e1.get("mao") if isinstance(e1.get("mao"), dict) else {}
+        psy1 = _norm_title(p1.get("title", ""))
+        mt1 = m1.get("title", "")
+        mao1 = "" if mt1 == GENERIC_MAO_TITLE else _norm_title(mt1)
+        key1 = _mao_fingerprint(m1.get("excerpt", ""))
+        for j in range(i + 1, len(dated)):
+            d2, e2 = dated[j]
+            try:
+                t2 = _dt.date.fromisoformat(d2)
+            except ValueError:
+                continue
+            if (t2 - t1).days > DUPLICATE_WINDOW_DAYS:
+                break
+            p2 = e2.get("psychology") if isinstance(e2.get("psychology"), dict) else {}
+            m2 = e2.get("mao") if isinstance(e2.get("mao"), dict) else {}
+            psy2 = _norm_title(p2.get("title", ""))
+            mt2 = m2.get("title", "")
+            mao2 = "" if mt2 == GENERIC_MAO_TITLE else _norm_title(mt2)
+            key2 = _mao_fingerprint(m2.get("excerpt", ""))
+            if psy1 and psy1 == psy2:
+                errors.append(f"archive 重复：{d1} 与 {d2} 心理标题相同「{p1.get('title', '')}」"
+                              f"（{DUPLICATE_WINDOW_DAYS} 天窗口）")
+            if mao1 and mao1 == mao2:
+                errors.append(f"archive 重复：{d1} 与 {d2} 毛选标题相同「{mt1}」"
+                              f"（{DUPLICATE_WINDOW_DAYS} 天窗口）")
+            if key1 and key1 == key2:
+                errors.append(f"archive 重复：{d1} 与 {d2} 毛选原文相同（{key1}…）")
     return errors
 
 
